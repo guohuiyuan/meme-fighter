@@ -1,0 +1,268 @@
+[
+  {
+    "code": "03",
+    "name": "鲸鱼娘",
+    "refs": [
+      "设定图/03_DeepSeek娘_鲸鱼娘/原图切片/横版完整设定图_01_三视图_原图.png",
+      "设定图/03_DeepSeek娘_鲸鱼娘/原图切片/横版完整设定图_02_表情_原图.png"
+    ],
+    "prompt": "art/keys/03.txt",
+    "generated": "art/keys/03.png",
+    "sha256": "e3d57ceb088e744fe8ba0b8ac7011efc31d5381085467d9cd97c36b68a4fb2f2",
+    "portrait": "assets/0.png",
+    "battle": "battle/pose0.png"
+  },
+  {
+    "code": "11",
+    "name": "Claude娘",
+    "refs": [
+      "设定图/11_Claude娘_Anthropic/原图切片/横版完整设定图_01_三视图_原图.png",
+      "设定图/11_Claude娘_Anthropic/原图切片/横版完整设定图_04_道具细节_原图.png",
+      "设定图/11_Claude娘_Anthropic/原图切片/横版完整设定图_02_表情_原图.png"
+    ],
+    "prompt": "art/keys/11.txt",
+    "generated": "art/keys/11.png",
+    "sha256": "4dbcf6f77d5ddb2b7792c27b1f5dad111d3ff91fe9157ad40b30ae7dfa4d8ffb",
+    "portrait": "assets/1.png",
+    "battle": "battle/pose1.png"
+  },
+  {
+    "code": "05",
+    "name": "千问娘",
+    "refs": [
+      "设定图/05_通义千问娘_Qwen/原图切片/横版完整设定图_01_三视图_原图.png",
+      "设定图/05_通义千问娘_Qwen/原图切片/横版完整设定图_04_道具细节_原图.png",
+      "设定图/05_通义千问娘_Qwen/原图切片/横版完整设定图_02_表情_原图.png"
+    ],
+    "prompt": "art/keys/05.txt",
+    "generated": "art/keys/05.png",
+    "sha256": "d9e63f681d1a8f3398ae9981aa37d58533222a4cdfc9de9abdd188a2ac4e84d1",
+    "portrait": "assets/2.png",
+    "battle": "battle/pose2.png"
+  },
+  {
+    "code": "12",
+    "name": "冬装鲸",
+    "refs": [
+      "设定图/12_DeepSeek娘_Q版冬装/冬装小肥鱼/原图切片/横版完整设定图_01_三视图_原图.png",
+      "设定图/12_DeepSeek娘_Q版冬装/冬装小肥鱼/原图切片/横版完整设定图_02_表情_原图.png"
+    ],
+    "prompt": "art/keys/12.txt",
+    "generated": "art/keys/12.png",
+    "sha256": "fd6784d7d09d72072cc5a50f9a6971b0e40763a1db15c1825389071c6d76658b",
+    "portrait": "assets/3.png",
+    "battle": "battle/pose3.png"
+  },
+  {
+    "code": "09",
+    "name": "Grok娘",
+    "refs": [
+      "设定图/09_Grok娘_xAI/原图切片/横版完整设定图_01_三视图_原图.png",
+      "设定图/09_Grok娘_xAI/原图切片/横版完整设定图_04_道具细节_原图.png",
+      "设定图/09_Grok娘_xAI/原图切片/横版完整设定图_02_表情_原图.png"
+    ],
+    "prompt": "art/keys/09.txt",
+    "generated": "art/keys/09.png",
+    "sha256": "17e8877ba516c851c8b29e34f3759566fd97f0110761e11a82605d323e26f96d",
+    "portrait": "assets/4.png",
+    "battle": "battle/pose4.png"
+  },
+  {
+    "code": "01",
+    "name": "智谱娘",
+    "refs": [
+      "设定图/01_智谱GLM娘_阔耳狐娘/原图切片/横版完整设定图_01_三视图_原图.png",
+      "设定图/01_智谱GLM娘_阔耳狐娘/原图切片/横版完整设定图_04_道具细节_原图.png",
+      "设定图/01_智谱GLM娘_阔耳狐娘/原图切片/横版完整设定图_02_表情_原图.png"
+    ],
+    "prompt": "art/keys/01.txt",
+    "generated": "art/keys/01.png",
+    "sha256": "32c6eb38c6c484fd53c0afa22b1bcb7fa42095c6cb07bca8e6ccedddfb2a4c5f",
+    "portrait": "assets/5.png",
+    "battle": "battle/pose5.png"
+  },
+  {
+    "code": "02",
+    "name": "白龙娘",
+    "refs": [
+      "设定图/02_GPT娘_白龙娘/原图切片/横版完整设定图_01_三视图_原图.png",
+      "设定图/02_GPT娘_白龙娘/原图切片/横版完整设定图_02_表情_原图.png"
+    ],
+    "prompt": "art/keys/02.txt",
+    "generated": "art/keys/02.png",
+    "sha256": "c177ba75d1b9db6962e5ef6a4728eb111c958b59880db87bf6f9a82e3e236c38",
+    "portrait": "assets/6.png",
+    "battle": "battle/pose6.png"
+  },
+  {
+    "code": "04",
+    "name": "文心娘",
+    "refs": [
+      "设定图/04_文心一言娘/原图切片/横版完整设定图_01_三视图_原图.png",
+      "设定图/04_文心一言娘/原图切片/横版完整设定图_02_表情_原图.png"
+    ],
+    "prompt": "art/keys/04.txt",
+    "generated": "art/keys/04.png",
+    "sha256": "f9fe6ae5a7ccade16aee42f27bd8764e68a65262e997cc1eedd1a1062d0cccba",
+    "portrait": "assets/7.png",
+    "battle": "battle/pose7.png"
+  },
+  {
+    "code": "06",
+    "name": "Kimi娘",
+    "refs": [
+      "设定图/06_Kimi娘_Moonshot/原图切片/横版完整设定图_01_三视图_原图.png",
+      "设定图/06_Kimi娘_Moonshot/原图切片/横版完整设定图_04_道具细节_原图.png",
+      "设定图/06_Kimi娘_Moonshot/原图切片/横版完整设定图_02_表情_原图.png"
+    ],
+    "prompt": "art/keys/06.txt",
+    "generated": "art/keys/06.png",
+    "sha256": "6c76a2aa081cf165c155d46626b0448eb60be8495943d72c427ea70ac78424e0",
+    "portrait": "assets/8.png",
+    "battle": "battle/pose8.png"
+  },
+  {
+    "code": "07",
+    "name": "豆包娘",
+    "refs": [
+      "设定图/07_豆包Seed娘/原图切片/横版完整设定图_01_三视图_原图.png",
+      "设定图/07_豆包Seed娘/原图切片/横版完整设定图_02_表情_原图.png"
+    ],
+    "prompt": "art/keys/07.txt",
+    "generated": "art/keys/07.png",
+    "sha256": "88022bfbfdd4d7cdb1142facd4ac222f10d98493ee5478d50ce1fc1623cc1914",
+    "portrait": "assets/9.png",
+    "battle": "battle/pose9.png"
+  },
+  {
+    "code": "08",
+    "name": "海螺娘",
+    "refs": [
+      "设定图/08_MiniMax娘_海螺AI/原图切片/横版完整设定图_01_三视图_原图.png",
+      "设定图/08_MiniMax娘_海螺AI/原图切片/横版完整设定图_02_表情_原图.png"
+    ],
+    "prompt": "art/keys/08.txt",
+    "generated": "art/keys/08.png",
+    "sha256": "2eb92b43a37e8f20936f3b932e0c88c6a2c20234d0636417a66b2f50cbcb99d7",
+    "portrait": "assets/10.png",
+    "battle": "battle/pose10.png"
+  },
+  {
+    "code": "10",
+    "name": "Gemini娘",
+    "refs": [
+      "设定图/10_Gemini娘/原图切片/横版完整设定图_01_三视图_原图.png",
+      "设定图/10_Gemini娘/原图切片/横版完整设定图_02_表情_原图.png"
+    ],
+    "prompt": "art/keys/10.txt",
+    "generated": "art/keys/10.png",
+    "sha256": "823256fb26ac6bf4b9927325d3e7f4847a6503322c9a73d304a7e0c96d8ce986",
+    "portrait": "assets/11.png",
+    "battle": "battle/pose11.png"
+  },
+  {
+    "code": "13",
+    "name": "小白龙",
+    "refs": [
+      "设定图/13_GPT娘_Q版白紫龙娘/原图切片/横版完整设定图_01_三视图_原图.png",
+      "设定图/13_GPT娘_Q版白紫龙娘/原图切片/横版完整设定图_02_表情_原图.png"
+    ],
+    "prompt": "art/keys/13.txt",
+    "generated": "art/keys/13.png",
+    "sha256": "1070aca64a006d3e50f7c51c449067468b7d9d72ddc51062dde4fd5a50523111",
+    "portrait": "assets/12.png",
+    "battle": "battle/pose12.png"
+  },
+  {
+    "code": "14",
+    "name": "工牌鲸",
+    "refs": [
+      "设定图/14_DeepSeek娘_Claude工牌工作服/原图切片/横版完整设定图_01_三视图_原图.png",
+      "设定图/14_DeepSeek娘_Claude工牌工作服/原图切片/横版完整设定图_02_表情_原图.png"
+    ],
+    "prompt": "art/keys/14.txt",
+    "generated": "art/keys/14.png",
+    "sha256": "d2a47d61dcdc1f4fa302eb285c3cdb99ae96e2eb1324a18eeab9b2c6c784b054",
+    "portrait": "assets/13.png",
+    "battle": "battle/pose13.png"
+  },
+  {
+    "code": "15",
+    "name": "机能兔",
+    "refs": [
+      "设定图/15_MiMo兔娘_甶丶_机能外套/原图切片/横版完整设定图_01_三视图_原图.png",
+      "设定图/15_MiMo兔娘_甶丶_机能外套/原图切片/横版完整设定图_02_表情_原图.png"
+    ],
+    "prompt": "art/keys/15.txt",
+    "generated": "art/keys/15.png",
+    "sha256": "c05fe90e764e97fe690422497f07f6d620f169fa8521577f1a295c6d061cb1b8",
+    "portrait": "assets/14.png",
+    "battle": "battle/pose14.png"
+  },
+  {
+    "code": "16",
+    "name": "女仆兔",
+    "refs": [
+      "设定图/16_MiMo兔娘_Immyxxr_女仆装/原图切片/横版完整设定图_01_三视图_原图.png",
+      "设定图/16_MiMo兔娘_Immyxxr_女仆装/原图切片/横版完整设定图_02_表情_原图.png"
+    ],
+    "prompt": "art/keys/16.txt",
+    "generated": "art/keys/16.png",
+    "sha256": "5a0d0a8ab46e1f743178051df3b848cd428b97b4b2bd03279422332138d53687",
+    "portrait": "assets/15.png",
+    "battle": "battle/pose15.png"
+  },
+  {
+    "code": "17",
+    "name": "龙猫娘",
+    "refs": [
+      "设定图/17_LongCat娘_美团龙猫_现代外套/原图切片/横版完整设定图_01_三视图_原图.png",
+      "设定图/17_LongCat娘_美团龙猫_现代外套/原图切片/横版完整设定图_02_表情_原图.png"
+    ],
+    "prompt": "art/keys/17.txt",
+    "generated": "art/keys/17.png",
+    "sha256": "6b134b9b4d46be7aaa1a7fb3db70c960c387775c497332f46b27a852f6f0cd54",
+    "portrait": "assets/16.png",
+    "battle": "battle/pose16.png"
+  },
+  {
+    "code": "18",
+    "name": "法棍娘",
+    "refs": [
+      "设定图/18_Mistral娘_法棍猫猫/原图切片/横版完整设定图_01_三视图_原图.png",
+      "设定图/18_Mistral娘_法棍猫猫/原图切片/横版完整设定图_04_道具细节_原图.png",
+      "设定图/18_Mistral娘_法棍猫猫/原图切片/横版完整设定图_02_表情_原图.png"
+    ],
+    "prompt": "art/keys/18.txt",
+    "generated": "art/keys/18.png",
+    "sha256": "d31d96773da75a9f53d0d45a69721b92b92c6e2efa2d42536e72999e410d48b1",
+    "portrait": "assets/17.png",
+    "battle": "battle/pose17.png"
+  },
+  {
+    "code": "19",
+    "name": "Muse娘",
+    "refs": [
+      "设定图/19_Muse娘_Meta_AI/原图切片/横版完整设定图_01_三视图_原图.png",
+      "设定图/19_Muse娘_Meta_AI/原图切片/横版完整设定图_02_表情_原图.png"
+    ],
+    "prompt": "art/keys/19.txt",
+    "generated": "art/keys/19.png",
+    "sha256": "03f8c7aa17ab611c1e4d9396a0abf55cb3368e300a2bd809fb99ece05213ae88",
+    "portrait": "assets/18.png",
+    "battle": "battle/pose18.png"
+  },
+  {
+    "code": "20",
+    "name": "羊驼娘",
+    "refs": [
+      "设定图/20_Llama娘_羊驼娘/原图切片/横版完整设定图_01_三视图_原图.png",
+      "设定图/20_Llama娘_羊驼娘/原图切片/横版完整设定图_02_表情_原图.png"
+    ],
+    "prompt": "art/keys/20.txt",
+    "generated": "art/keys/20.png",
+    "sha256": "1d143a1b09798e413cbbdc7a9cdf0cdef9fa3a049c2d525b850467e71ed91636",
+    "portrait": "assets/19.png",
+    "battle": "battle/pose19.png"
+  }
+]

@@ -1,0 +1,161 @@
+import { frames } from './atlas.js'
+import { compact } from './catalog.js'
+import { pose, definition } from './motion.js'
+export { pose }
+import { roster, clamp } from './combat.js'
+
+export function head(p, images, id, x, y, size, row = 0) {
+  const img = images['heads.png']
+  if (!img) return
+  const c = p.c,
+    d = img.width / 8,
+    index = id * 3 + row
+  c.drawImage(
+    img,
+    (index % 8) * d,
+    Math.floor(index / 8) * d,
+    d,
+    d,
+    x - size * 0.5,
+    y - size * 0.5,
+    size,
+    size,
+  )
+}
+export function drawFighter(p, f, images, x, y, k, t) {
+  const { c, line, disc, poly } = p
+  const mob = f.team === 1 && (f.role === 'guard' || f.role === 'heavy')
+  const ally = f.team === 0 && f.role === 'guard'
+  const frame = f.sprite ?? pose(f)
+  const img = images['pose' + f.id + '.png'],
+    box = frames[f.id]?.[frame]
+  if (!img || !box) return
+  const [sx, sy, sw, sh, anchor, permille] = box,
+    axe = f.id === 4
+  const height = compact(f.id) ? 139 : f.id === 7 ? 152 : 177
+  const m = f.move,
+    impact = f.boxes
+      ? f.boxes.attack
+        ? 1
+        : m?.fired
+          ? 0.4
+          : 0
+      : m
+        ? clamp(1 - Math.abs(m.frame - definition(f).impact) / 10, 0, 1)
+        : 0
+  const col = mob ? '#ff485e' : roster[f.id].color
+
+  c.save()
+  c.translate(x, y)
+  c.scale(k * f.dir, k)
+  if (!f.hp) c.globalAlpha *= clamp((1.02 - f.down) * 3, 0, 1)
+  if (f.immune && !f.roll) c.globalAlpha *= 0.76 + 0.22 * Math.sin(t * 44)
+  if (f.tumble && f.y) {
+    c.translate(0, -height * 0.43)
+    c.rotate(-clamp(0.16 + (420 - f.vy) * 0.0006, 0, 0.82))
+    c.translate(0, height * 0.43)
+  }
+  if (f.flash && !f.guard && f.stun) {
+    const force = f.recoil * f.dir * Math.min(1, f.flash * 7)
+    c.translate(force * 0.81, 0)
+    c.rotate(force * 0.006)
+  }
+  const unit = ((height / 165) * permille) / 1000
+  const draw = (ox) => c.drawImage(img, sx, sy, sw, sh, ox - anchor * unit, -sh * unit, sw * unit, sh * unit)
+  if (f.roll || Math.abs(f.vx) > 460) {
+    c.save()
+    c.globalAlpha *= 0.19
+    draw(-32)
+    c.globalAlpha *= 0.48
+    draw(-59)
+    c.restore()
+  }
+  if (m && (m.name === 'launch' || m.rush || m.kind === 'rise' || m.air) && m.fired && impact > 0.18) {
+    c.save()
+    c.globalAlpha *= impact * 0.33
+    draw(-36)
+    c.globalAlpha *= 0.5
+    draw(-66)
+    c.restore()
+  }
+  draw(0)
+  if (f.shield > 0) {
+    c.save()
+    c.globalAlpha *= 0.64
+    disc(0, -height * 0.52, height * 0.56, '#ffbf431d', 3, '#ffd681')
+    for (let i = 0; i < 4; i++) {
+      const ang = t * 3 + i * Math.PI * 0.5
+      p.burst(Math.cos(ang) * height * 0.56, (-0.52 + Math.sin(ang) * 0.56) * height, 11, '#fffabe', 4, 0.33)
+    }
+    c.restore()
+  }
+  if (f.sleep > 0) {
+    disc(0, -height * 0.49, height * 0.56, '#9483ff52', 4, '#eee3ff')
+    disc(-32, -height * 0.82, 10, '#ffffffbf')
+    p.txt('Z z z', 22, -height - 6 * Math.sin(t * 5), 25, '#fff', 5, 0.13, '#483082')
+  }
+  if (f.guard) {
+    c.save()
+    c.globalAlpha *= 0.64
+    for (let j = 0; j < 2; j++) {
+      const xx = height * (0.225 + j * 0.049)
+      poly(
+        [
+          xx - 12,
+          -height * 0.88,
+          xx + 14,
+          -height * 0.66,
+          xx + 13,
+          -height * 0.46,
+          xx - 9,
+          -height * 0.23,
+          xx + 5,
+          -height * 0.55,
+        ],
+        col,
+        1.2,
+        '#fff',
+      )
+    }
+    c.restore()
+  }
+  if (impact && m?.kind === 'attack' && m.name !== 'arc') {
+    c.save()
+    c.globalAlpha *= impact * 0.84
+    if (frame === 16 || frame === 18) {
+      const d = frame === 18 ? -1 : 1
+      const ribbon = []
+      for (let i = 0; i <= 20; i++) {
+        const a = (i / 20 - 0.5) * 2.43
+        ribbon.push(10 + Math.cos(a) * 104, -89 - d * Math.sin(a) * 118)
+      }
+      for (let i = 20; i >= 0; i--) {
+        const a = (i / 20 - 0.5) * 2.43
+        ribbon.push(10 + Math.cos(a) * (104 - i * 1.2), -89 - d * Math.sin(a) * (118 - i * 0.68))
+      }
+      poly(ribbon, col, 3, '#fff')
+    } else if (axe) {
+      const points = []
+      for (let j = 0; j <= 16; j++) {
+        const a = -1.33 + j * 0.139
+        points.push(13 + Math.cos(a) * 109, -91 + Math.sin(a) * 97)
+      }
+      for (let j = 16; j >= 0; j--) {
+        const a = -1.33 + j * 0.139
+        points.push(13 + Math.cos(a) * (109 - j), -91 + Math.sin(a) * (97 - j))
+      }
+      poly(points, '#ffca56', 2, '#fff5dd')
+    } else {
+      const h = height * (frame === 16 ? 0.92 : 0.55)
+      for (let i = -1; i <= 1; i++) line(35, -h + i * 9, 92 - Math.abs(i) * 12, -h + i * 6 - 6, col, 3)
+    }
+    c.restore()
+  }
+  if (f.flash > 0.04) {
+    c.save()
+    c.globalAlpha *= 0.26
+    disc(0, -height * 0.5, height * 0.18, '#ffffff')
+    c.restore()
+  }
+  c.restore()
+}

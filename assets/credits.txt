@@ -1,0 +1,12 @@
+《万梗大乱斗》角色图像出处
+
+角色设定图补全与整理由 lmy414 / ai-chan-sheets 提供。
+https://github.com/lmy414/ai-chan-sheets/tree/bb4b344e8f31cf577d90bde6b9612259561fd638
+仓库编号 01 至 11、18、20 原作署名 ZipZipPipe。
+12、13、14 原作署名在来源仓库未标注。
+15、17 原作署名 @甶丶，16 原作署名 @Immyxxr，19 原作署名 识知不失智。
+选角图和头像取自各自设定板。以每名角色的原设为参考，经 ImageGen 绘制动作图，逐格取完整轮廓、等比缩放、排版及压缩。
+设定图补全部分与相应美术改编按 CC BY-NC-SA 4.0 共享。
+https://creativecommons.org/licenses/by-nc-sa/4.0/
+角色及原始作品的权利归各自权利方所有。非商业本地演示，未经发布授权核对。
+字体为 Noto Sans SC 子集，许可见 OFL-NotoSansSC.txt。

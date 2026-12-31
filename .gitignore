@@ -1,0 +1,10 @@
+node_modules/
+.probe/
+dist/
+reports/
+.cache/
+*.log
+.douyin-interact-bridge-cli/
+.env
+.env.*
+!.env.example

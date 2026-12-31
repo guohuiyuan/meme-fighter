@@ -1,0 +1,55 @@
+{
+  "steps": [
+    {
+      "id": "enter",
+      "name": "进入擂台",
+      "scene": "feed",
+      "canvas_point": {
+        "x": 0.5,
+        "y": 0.805
+      },
+      "gesture": {
+        "type": "tap"
+      },
+      "expect": {
+        "scene": "detail"
+      }
+    },
+    {
+      "id": "play",
+      "name": "进入人机对战",
+      "scene": "detail",
+      "canvas_point": {
+        "x": 0.40,
+        "y": 0.815
+      },
+      "gesture": {
+        "type": "tap"
+      },
+      "expect": {
+        "region_change": {
+          "height": 0.065,
+          "width": 0.2,
+          "min_fraction": 0.25,
+          "x": 0.35,
+          "y": 0.775
+        }
+      }
+    },
+    {
+      "id": "reenter",
+      "name": "返回后继续",
+      "scene": "feed-return",
+      "canvas_point": {
+        "x": 0.5,
+        "y": 0.805
+      },
+      "gesture": {
+        "type": "tap"
+      },
+      "expect": {
+        "scene": "detail"
+      }
+    }
+  ]
+}

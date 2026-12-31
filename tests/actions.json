@@ -1,0 +1,206 @@
+{
+  "steps": [
+    {
+      "id": "enter",
+      "name": "进入擂台",
+      "scene": "feed",
+      "canvas_point": {
+        "x": 0.5,
+        "y": 0.805
+      },
+      "gesture": {
+        "type": "tap"
+      },
+      "expect": {
+        "scene": "detail"
+      }
+    },
+    {
+      "id": "pick",
+      "name": "换成千问",
+      "scene": "detail",
+      "canvas_point": {
+        "x": 0.5,
+        "y": 0.728
+      },
+      "gesture": {
+        "type": "tap"
+      },
+      "expect": {
+        "region_change": {
+          "x": 0.09,
+          "y": 0.28,
+          "width": 0.31,
+          "height": 0.22,
+          "min_fraction": 0.25
+        }
+      }
+    },
+    {
+      "id": "play",
+      "name": "进入人机对战",
+      "scene": "detail",
+      "canvas_point": {
+        "x": 0.32,
+        "y": 0.875
+      },
+      "gesture": {
+        "type": "tap"
+      },
+      "expect": {
+        "region_change": {
+          "x": 0.12,
+          "y": 0.83,
+          "width": 0.4,
+          "height": 0.07,
+          "min_fraction": 0.4
+        }
+      }
+    },
+    {
+      "id": "skill",
+      "name": "释放追问弹幕",
+      "scene": "detail",
+      "canvas_point": {
+        "x": 0.55,
+        "y": 0.82
+      },
+      "gesture": {
+        "type": "tap"
+      },
+      "expect": {
+        "region_change": {
+          "x": 0.246,
+          "y": 0.178,
+          "width": 0.048,
+          "height": 0.014,
+          "min_fraction": 0.1
+        }
+      }
+    },
+    {
+      "id": "stick",
+      "name": "摇杆向右移动",
+      "scene": "detail",
+      "canvas_point": {
+        "x": 0.205,
+        "y": 0.814
+      },
+      "gesture": {
+        "type": "drag",
+        "dx": 44,
+        "dy": 0,
+        "duration_ms": 770
+      },
+      "expect": {
+        "region_change": {
+          "x": 0.18,
+          "y": 0.494,
+          "width": 0.52,
+          "height": 0.09,
+          "min_fraction": 0.012
+        }
+      }
+    },
+    {
+      "id": "attack",
+      "name": "长按攻击",
+      "scene": "detail",
+      "canvas_point": {
+        "x": 0.708,
+        "y": 0.818
+      },
+      "gesture": {
+        "type": "hold",
+        "duration_ms": 1500
+      },
+      "expect": {
+        "region_change": {
+          "x": 0.18,
+          "y": 0.495,
+          "width": 0.7,
+          "height": 0.09,
+          "min_fraction": 0.008
+        }
+      }
+    },
+    {
+      "id": "pause",
+      "name": "暂停",
+      "scene": "detail",
+      "canvas_point": {
+        "x": 0.5,
+        "y": 0.226
+      },
+      "gesture": {
+        "type": "tap"
+      },
+      "expect": {
+        "region_change": {
+          "x": 0.15,
+          "y": 0.24,
+          "width": 0.7,
+          "height": 0.42,
+          "min_fraction": 0.25
+        }
+      }
+    },
+    {
+      "id": "roster",
+      "name": "回到选人",
+      "scene": "detail",
+      "canvas_point": {
+        "x": 0.72,
+        "y": 0.778
+      },
+      "gesture": {
+        "type": "tap"
+      },
+      "expect": {
+        "region_change": {
+          "x": 0.1,
+          "y": 0.28,
+          "width": 0.7,
+          "height": 0.29,
+          "min_fraction": 0.21
+        }
+      }
+    },
+    {
+      "id": "auto",
+      "name": "四人自动乱斗",
+      "scene": "detail",
+      "canvas_point": {
+        "x": 0.76,
+        "y": 0.877
+      },
+      "gesture": {
+        "type": "tap"
+      },
+      "expect": {
+        "region_change": {
+          "x": 0.09,
+          "y": 0.13,
+          "width": 0.83,
+          "height": 0.118,
+          "min_fraction": 0.2
+        }
+      }
+    },
+    {
+      "id": "reenter",
+      "name": "返回后继续",
+      "scene": "feed-return",
+      "canvas_point": {
+        "x": 0.5,
+        "y": 0.805
+      },
+      "gesture": {
+        "type": "tap"
+      },
+      "expect": {
+        "scene": "detail"
+      }
+    }
+  ]
+}

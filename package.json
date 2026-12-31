@@ -1,0 +1,46 @@
+{
+  "name": "meme-fighter",
+  "version": "1.0.0",
+  "description": "万梗大乱斗（Meme Fighter）是一款面向 B 站 Toy 和抖音小站的轻量 HTML5 格斗游戏。20 名 AI 娘、64 个招式，支持人机对战、同机双人和四人 AI 乱斗，使用 Phaser 3 与 Canvas 2D。",
+  "scripts": {
+    "test": "node --test tests/duel.test.js",
+    "test:combat": "node --test tests/duel.test.js",
+    "build": "node scripts/build.mjs",
+    "e2e": "node tests/browser.mjs",
+    "start": "node scripts/serve.mjs",
+    "test:campaign": "node --test tests/campaign.test.js tests/core.test.js"
+  },
+  "keywords": [
+    "fighting-game",
+    "html5-game",
+    "javascript",
+    "phaser3",
+    "canvas2d",
+    "mobile-game",
+    "local-multiplayer",
+    "touch-controls",
+    "bilibili",
+    "bilibili-toy",
+    "douyin",
+    "ai-chan",
+    "agpl-3-0"
+  ],
+  "author": "guohuiyuan",
+  "license": "AGPL-3.0-only",
+  "dependencies": {
+    "esbuild": "^0.28.2",
+    "fflate": "^0.8.4",
+    "phaser": "^3.90.0",
+    "playwright-core": "^1.66.1"
+  },
+  "type": "module",
+  "devDependencies": {
+    "prettier": "^3.10.3",
+    "sharp": "^0.35.6"
+  },
+  "private": true,
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/guohuiyuan/meme-fighter.git"
+  }
+}
