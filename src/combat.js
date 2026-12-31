@@ -1,3 +1,4 @@
+import { models } from './models.js'
 import { extra } from './catalog.js'
 import { initDuel, runDuel } from './duel.js'
 import { advance, begin, definition } from './motion.js'
@@ -84,8 +85,8 @@ export const roster = [
 ]
 // Independent of player, opponent and difficulty. Shield specialists trade health for mitigation.
 const vitality = [
-  1.045, 0.92, 1.015, 0.935, 1.04, 1.07, 1, 0.92, 1.03, 1.045, 1.02, 1.06, 1.03, 1.09, 1.06, 1.01, 1.07, 1.04,
-  1.08, 0.98,
+  1.06, 0.956, 1.08, 1.083, 1.07, 1.07, 1.015, 0.905, 1.073, 1.069, 1.025, 1.04, 1.036, 1.105, 1.043, 0.955,
+  1.09, 1.018, 1.034, 0.973,
 ]
 export const clamp = (n, a, b) => Math.max(a, Math.min(b, n))
 
@@ -210,7 +211,7 @@ export function createScenario(
         auto ? [-64, 64, 77, -77][i] : 0,
         i,
         'hero',
-        Math.round(roster[id].hp * vitality[id] * (auto ? 0.88 : 0.97)),
+        Math.round(roster[id].hp * vitality[id] * models[id].factor * (auto ? 0.88 : 0.97)),
       ),
     )
   }

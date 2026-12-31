@@ -60,6 +60,8 @@ export function drawFighter(p, f, images, x, y, k, t) {
     c.translate(force * 0.81, 0)
     c.rotate(force * 0.006)
   }
+  if (f.broken) c.rotate(-0.09 + 0.055 * Math.sin(t * 10))
+  if (f.action === 'guardHit') c.rotate(-0.045)
   const unit = ((height / 165) * permille) / 1000
   if (f.roll && f.id !== 7) {
     const u = f.phaseTime / f.phaseLength
@@ -123,9 +125,40 @@ export function drawFighter(p, f, images, x, y, k, t) {
     disc(-32, -height * 0.82, 10, '#ffffffbf')
     p.txt('Z z z', 22, -height - 6 * Math.sin(t * 5), 25, '#fff', 5, 0.13, '#483082')
   }
+  if (f.broken) {
+    for (let j = 0; j < 3; j++) {
+      const a = t * 6 + j * 2.094
+      p.burst(Math.cos(a) * 32, -height * 0.93 + Math.sin(a) * 9, 9 + Math.sin(a) * 2, '#ffe44a', 5, 0.46, a)
+    }
+    if (f.followHits === 2) {
+      c.save()
+      c.scale(f.dir, 1)
+      p.txt('可抓', f.dir * 49, -height * 0.64, 22, '#ffe84c', 5, 0.12)
+      c.restore()
+    }
+  }
+  if (f.rising) {
+    c.save()
+    c.translate(0, -height * 0.4)
+    for (let i = 0; i < 3; i++) {
+      c.beginPath()
+      c.arc(0, 0, 64 + i * 8, -1.58 + f.phaseTime * 0.09, 1.18 - i * 0.38)
+      c.strokeStyle = i === 1 ? '#fff' : col
+      c.lineWidth = 8 - i * 2
+      c.stroke()
+    }
+    c.restore()
+  }
   if (f.guard) {
     c.save()
-    c.globalAlpha *= 0.64
+    const load = f.guardLoad ?? 0
+    const shield = load > 0.7 ? '#ff6336' : load > 0.42 ? '#ffc737' : '#4bfaff'
+    c.globalAlpha *= f.action === 'guardHit' ? 1 : 0.72
+    if (load > 0) {
+      const x = height * 0.31
+      p.rect(x - 4, -height * 0.81, 8, height * 0.47, '#191838')
+      p.rect(x - 2, -height * (0.34 + 0.47 * (1 - load)), 4, height * 0.47 * (1 - load), shield)
+    }
     for (let j = 0; j < 2; j++) {
       const xx = height * (0.225 + j * 0.049)
       poly(
@@ -141,7 +174,7 @@ export function drawFighter(p, f, images, x, y, k, t) {
           xx + 5,
           -height * 0.55,
         ],
-        col,
+        shield,
         1.2,
         '#fff',
       )

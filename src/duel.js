@@ -1,4 +1,4 @@
-import { createBattle } from './x-world.js'
+import { createBattle, guardLimit } from './x-world.js'
 import { arts, register } from './arts.js'
 
 // Keep the engine's own coordinate system, tick counters and objects private to each match.
@@ -18,6 +18,7 @@ const strikes = {
 }
 function sprite(f) {
   const { tag, actionId: id, fi, ft } = f
+  if (tag === 'dizzy' && f.broken) return ft < 6 ? 3 : 15
   if (tag === 'lying') return 4
   if (tag === 'hurt' && f.weight === 3 && ft > 5) return 15
   if (tag === 'fall') return f.bounced && f.vy < 0 ? 4 : 3
@@ -95,6 +96,10 @@ function project(g, f) {
     tag: f.tag,
     move,
     guard: f.tag === 'guard' || f.tag === 'airGuard' || f.tag === 'guardHit',
+    rising: (f.action.effect === 'spring' || f.action.effect === 'rise') && f.fi === 1,
+    guardLoad: Math.min(1, f.pressure / guardLimit),
+    broken: f.broken > 0,
+    followHits: f.followHits,
     combo: f.combo,
     streak: f.comboTimer / 60,
     best: Math.max(v.best, f.combo),
@@ -248,7 +253,8 @@ export function initDuel(g, roster) {
     skill: 'skill',
     ultimate: 'ult',
     ko: 'ko',
-    guardBreak: 'impact',
+    guardBreak: 'shatter',
+    reflect: 'reflect',
     grab: 'hit',
   }
   let input = {}
@@ -260,6 +266,11 @@ export function initDuel(g, roster) {
       g.punch = 1
     },
     burst(kind, x, y, z, opt) {
+      if (kind === 'shatter' || kind === 'reflect') {
+        const f = opt.victim
+        if (kind === 'shatter') g.punch = 1
+        emit(f, kind, f.slot, kind === 'reflect' ? '反弹' : '破防', { x: x * X, y: y * Y, z: (z - 50) * Z })
+      }
       if (kind === 'rebound') emit({ x, y: y - 58, z, slot: 0, facing: 1 }, 'star')
       if (kind === 'dust' || kind === 'clash')
         emit(
@@ -270,6 +281,7 @@ export function initDuel(g, roster) {
         )
       if (kind === 'hitHeavy' || kind === 'hit' || kind === 'guard') {
         const f = opt.victim
+        if (f.actionId === 'breakGuard') return
         const heavy = kind === 'hitHeavy' || opt?.power > 1.45
         const dir = -(opt?.facing || 1)
         g.kick = dir
@@ -324,8 +336,8 @@ export function initDuel(g, roster) {
         this.status.freeze = 0
         v.recoil = Math.sign(this.x - src.x) * Math.min(11, amount / 4)
         const last = g.fx.at(-1)
-        if (last?.kind === 'hit') last.text = String(Math.round(amount))
-        if (!this.ko && !this.isGuarding(src.x)) {
+        if (last?.kind === 'hit' && last.i === this.slot) last.text = String(Math.round(amount))
+        if (!this.ko && this.tag !== 'guardHit' && this.actionId !== 'breakGuard') {
           if (h.sleep && !this.airborne() && !this.superArmor && !this.status.shield) {
             this.status.freeze = h.sleep
             this.setAction('sleep')
@@ -418,7 +430,9 @@ export function runDuel(g, dt, a) {
     .filter((p) => !p.dead)
     .map((p) => ({
       i: p.team,
-      id: g.fighters[p.team].id,
+      id: p.originalId,
+      reflected: !!p.reflected,
+      owner: p.src.slot,
       x: p.x * X,
       y: p.y * Y,
       z: (p.z - 50) * Z,

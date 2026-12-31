@@ -36,7 +36,6 @@ try {
       const update = window.fixedUpdate
       app.update = () => {}
       h.store.mute = true
-      h.store.points = 60
       h.store.battle = null
       h.store.first = id
       h.store.second = { 0: 1, 4: 2, 7: 6, 17: 16, 2: 4 }[id]

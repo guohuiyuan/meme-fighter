@@ -1,4 +1,4 @@
-import { initProgress, settle, costs } from './progress.js'
+import { initProgress, settle, locked } from './progress.js'
 import { groups, pageSize } from './catalog.js'
 import { resetDuel } from './duel.js'
 import { controller } from './input.js'
@@ -9,8 +9,9 @@ import { hit } from './paint.js'
 export function select(state, key) {
   const n = Number(key.slice(2))
   const pick = state.editEnemy && n === state.first ? state.second : n
-  if ((!state.editEnemy || n === state.first) && costs[pick] > (state.points ?? 0)) {
+  if ((!state.editEnemy || n === state.first) && locked(state, pick)) {
     state.locked = pick
+    state.notice = ''
     return
   }
   state.locked = null
@@ -45,8 +46,11 @@ export function play(h, images, sound) {
     if (state.battle?.engine) resetDuel(state.battle)
     for (const f of state.battle?.fighters || []) f.pad = controller()
   }
+  let pendingLocal = false
   function start(auto, raid = false, local = false) {
-    if (local && costs[state.second] > state.points) {
+    if (local && locked(state, state.second)) {
+      pendingLocal = true
+      state.notice = ''
       state.locked = state.second
       return
     }
@@ -65,8 +69,40 @@ export function play(h, images, sound) {
     )
     music()
   }
+  let revision = 0
+  async function checkAccess() {
+    if (state.checking || state.locked == null) return
+    const n = ++revision,
+      id = state.locked
+    state.checking = true
+    state.notice = '正在检测…'
+    const notice = await h.verify()
+    if (n !== revision) return
+    state.checking = false
+    state.notice = notice
+    if (!notice) {
+      state.verified = true
+      state.locked = null
+      state.editEnemy = false
+      if (pendingLocal) {
+        pendingLocal = false
+        start(false, false, true)
+      } else select(state, 'id' + id)
+      if (!state.mute) sound('pick')
+    }
+  }
   function act(key) {
-    state.locked = null
+    if (state.locked != null) {
+      if (key === 'check') checkAccess()
+      if (key === 'back') {
+        pendingLocal = false
+        revision++
+        state.checking = false
+        state.locked = null
+        state.notice = ''
+      }
+      return
+    }
     if (key === 'sound') {
       state.mute = !state.mute
       h.save?.('mute')
@@ -134,6 +170,11 @@ export function play(h, images, sound) {
     if (down && keys[code]) return
     keys[code] = down
     if (!down) return
+    if (state.locked != null) {
+      if (code === 'Escape' || code === 'Backspace') act('back')
+      if (code === 'Enter') act('check')
+      return
+    }
     if (code === 'KeyI' || code === 'F1' || (code === 'KeyV' && !state.battle?.local)) {
       if (!state.battle?.end && !pause) act(state.help ? 'resume' : 'help')
       return

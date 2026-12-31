@@ -1,14 +1,12 @@
+import { compact } from './catalog.js'
 export const levels = ['', '简单', '普通', '困难', '极难']
 export const winPoints = [0, 2, 3, 4, 6]
-export const ranks = ['B', 'A', 'S', 'SS']
-export const costs = [0, 0, 0, 0, 0, 2, 4, 6, 9, 12, 16, 20, 24, 28, 32, 37, 42, 47, 53, 60]
-export const rank = (id) => ranks[Math.floor(id / 5)]
+export const locked = (s, id) => !!s.gate && s.gate !== 'open' && !s.verified && compact(id)
 export function settle(s, g) {
   if (!g.end || g.reward || g.auto || g.local || g.raid || g.debugUsed || !g.participated) return
   const points = g.winner === 0 ? winPoints[g.difficulty] : 1
-  const before = s.points
   s.points += points
-  g.reward = { points, unlocked: costs.flatMap((n, id) => (n > before && n <= s.points ? [id] : [])) }
+  g.reward = { points }
 }
 export function snapshot(s) {
   return JSON.stringify({

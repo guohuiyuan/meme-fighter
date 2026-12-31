@@ -57,7 +57,7 @@ try {
   await tap('sound')
   assert.ok(await page.evaluate(() => testArena.h.store.mute))
   await tap('sound')
-  for (const id of [1, 3, 4, 0, 2]) {
+  for (const id of [1, 4, 0, 2]) {
     await tap('id' + id)
     assert.equal(await page.evaluate(() => testArena.h.store.first), id)
   }

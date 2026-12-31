@@ -1,5 +1,5 @@
 import { audioButtons } from './menu.js'
-import { levels, costs } from './progress.js'
+import { levels } from './progress.js'
 import { frames } from './atlas.js'
 import { stage } from './stage.js'
 import { arts, mana } from './arts.js'
@@ -26,7 +26,39 @@ function drawEffect(p, e, x, y, k) {
   c.translate(x, y)
   c.scale(k, k)
   c.globalAlpha = clamp(3 * (1 - life), 0, 1)
-  if (e.kind === 'dust') {
+  if (e.kind === 'shatter' || e.kind === 'reflect') {
+    const rebound = e.kind === 'reflect',
+      flash = 1 - life
+    const color = rebound ? '#82f9ff' : '#ff764b'
+    c.save()
+    c.scale(e.dir, 1)
+    const r = 25 + Math.sqrt(life) * 75
+    if (rebound) {
+      for (let j = 0; j < 2; j++) {
+        c.save()
+        c.scale(0.4, 1)
+        disc(0, 0, r * (1 - j * 0.32), '#9efbff22', 6 * flash + 1, j ? white : color)
+        c.restore()
+      }
+      for (let j = -2; j <= 2; j++) line(0, j * 7, flash * 118, j * 21, j % 2 ? white : color, flash * 6 + 1)
+    } else {
+      for (let j = 0; j < 9; j++) {
+        const a = j * 2.4
+        const dx = Math.cos(a) * r,
+          dy = Math.sin(a) * r + life * life * 94
+        poly(
+          [dx, dy, dx + flash * 18, dy - flash * 16, dx - 6, dy - flash * (27 + j)],
+          j % 2 ? '#62eaff' : white,
+          1.5,
+          '#2586d8',
+        )
+      }
+    }
+    burst(0, 0, flash ** 3 * 74, color, 9, 0.29)
+    burst(0, 0, flash ** 4 * 51, white, 7, 0.3)
+    c.restore()
+    txt(e.text, -e.dir * 64, -48 - life * 58, 34, rebound ? blue : gold, 7, 0.16)
+  } else if (e.kind === 'dust') {
     for (let i = 0; i < 5; i++) {
       const dx = (i - 2) * (5 + life * 16)
       oval(p, dx, -life * (9 + (i % 2) * 13), 5 + life * 7, 4 + life * 5, '#ffebb390')
@@ -540,6 +572,11 @@ export function arena(h, g, images, t, stick, held) {
       }
       for (let i = 4; i > 0; i--)
         line(x - s.dir * 11 * (i - 1), y, x - s.dir * 11 * i, y, roster[s.id].ink, 28 - i * 5)
+      if (s.reflected) {
+        for (const offset of [-1, 1])
+          line(x - s.dir * 64, y + offset * 19, x + s.dir * 12, y + offset * 8, white, 3)
+        disc(x, y, 27, '#7bffff50', 4, '#66ffff')
+      }
       disc(x, y, 22, roster[s.id].color, 4, white)
       if (s.art) p.burst(x, y, 18, roster[s.id].ink, s.art === 'ice' ? 6 : s.art === 'return' ? 3 : 4, 0.45)
       else txt(s.id === 2 ? '?' : 'Z', x, y, 27, ink)
@@ -654,7 +691,11 @@ function moveList(p, h, state, images) {
   )
   const legacy = state.battle?.raid
   const data = !legacy
-    ? arts[id].map((a) => [a.command + (h.platform === 'toy' ? ' / ' + a.p1 : ''), a.name, a.mp + ' MP'])
+    ? arts[id].map((a) => [
+        a.command + (h.platform === 'toy' ? ' / ' + a.p1 : ''),
+        a.name + (a.reflect >= 3 ? ' · 强反' : a.reflect ? ' · 反弹' : a.pressure > 180 ? ' · 破防' : ''),
+        a.mp + ' MP',
+      ])
     : [
         ['防 + 左右 + 攻', r.skill, '20 MP'],
         ['防 + 跳', r.ult, '100 MP'],
@@ -689,7 +730,7 @@ function moveList(p, h, state, images) {
       : '蓝条 ' +
         mana[id] +
         ' MP   ·   ' +
-        (id === 2 ? '追问收招时按攻续射，每发 35 MP' : '踉跄时靠近抓人，前 + 攻投掷，倒地按跳受身'),
+        (id === 2 ? '追问收招时按攻续射，每发 35 MP' : '破防后补两拳，松开攻并前进抓人，攻投掷'),
   ]
   if (h.platform === 'toy')
     notes.push(
@@ -774,7 +815,7 @@ export function screen(h, state, images) {
     : [
         '按住闪连滚    上下换线    左右控制下一滚',
         '双推奔跑    倒地双推翻滚    击飞按跳受身',
-        '普攻击中接技能    抓住后按方向加攻投掷',
+        '破防补两拳    松攻前进抓人    迎击反弹光波',
       ]
   rows.forEach((text, i) =>
     txt(
@@ -790,27 +831,7 @@ export function screen(h, state, images) {
       w * 0.95,
     ),
   )
-  if (g?.reward) {
-    const reward = g.reward.unlocked
-    const next = costs.findIndex((v) => v > state.points)
-    const note = reward.length
-      ? '新解锁  ' + reward.map((i) => roster[i].name).join(' / ')
-      : next < 0
-        ? '全员解锁'
-        : '再得 ' + (costs[next] - state.points) + ' 分解锁 ' + roster[next].name
-    txt(
-      (state.saveFailed ? '进度暂存  ' : '') + note,
-      cx,
-      b.top + H * 0.658,
-      Math.min(32, H * 0.05),
-      gold,
-      0,
-      0.04,
-      ink,
-      'center',
-      w * 0.93,
-    )
-  }
+  if (g?.reward && state.saveFailed) txt('进度暂存', cx, b.top + H * 0.658, 26, gold)
   const width = Math.min(660, w - 19),
     cy = b.top + H * 0.82
   const z = [region('resume', cx - width * 0.235, cy, width * 0.49, 106)]

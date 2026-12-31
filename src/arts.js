@@ -1,3 +1,5 @@
+import { properties } from './priorities.js'
+import { models } from './models.js'
 import { extra } from './catalog.js'
 // The same records drive action registration, AI, input, touch buttons and help.
 const bindings = {
@@ -8,7 +10,18 @@ const bindings = {
 }
 function art(key, name, label, mp, effect) {
   const [sequence, command, p1, p2] = bindings[key]
-  return { key, name, label, mp: mp * 4, effect, keys: sequence.split(' '), command, p1, p2 }
+  return {
+    ...properties(name),
+    key,
+    name,
+    label,
+    mp: mp * 4,
+    effect,
+    keys: sequence.split(' '),
+    command,
+    p1,
+    p2,
+  }
 }
 export const mana = [540, 610, 660, 570, 510, ...extra.map((d) => d.mp)]
 export const arts = [
@@ -46,7 +59,7 @@ export const arts = [
 ]
 // Multipliers on outgoing attacks, in roster order. Applied before combo scaling.
 const forceScale = [
-  1, 1, 1.03, 1, 1, 1.09, 1, 0.95, 1.06, 1.02, 1.05, 1.14, 1.07, 1.17, 1.11, 1, 1.09, 1.08, 1.1, 1,
+  1, 1, 1.06, 1, 1, 1.08, 1, 0.98, 1.06, 1.03, 1.05, 1.09, 1.1, 1.1, 1.11, 0.97, 1.04, 0.97, 1.05, 0.96,
 ]
 export function register(H, id, r, health, emit) {
   const runSpeed = r.speed / 37
@@ -56,7 +69,7 @@ export function register(H, id, r, health, emit) {
     reach: arts[id][0].range ?? [150, 76, 305, 255, 93][id],
     style: id === 4 ? 'heavy' : 'punch',
     hp: health,
-    force: forceScale[id],
+    force: forceScale[id] * models[id].factor,
     mp: mana[id],
     sp: 300,
 
@@ -67,8 +80,11 @@ export function register(H, id, r, health, emit) {
     actions: {},
     specialList: [],
   }
+  let active
   const hit = (dmg, vx = 5, vy = 0, extra = {}) => ({
     dmg,
+    priority: active.priority,
+    pressure: active.pressure,
     vx,
     vy,
     fall: vy ? 200 : 44,
@@ -90,9 +106,20 @@ export function register(H, id, r, health, emit) {
     }
   }
   const shot = (f, packet, extra = {}) =>
-    H.shoot(f, { hx: 23, hy: 51, vx: 7.2, r: 12, hit: packet, life: 66, clash: true, ...extra })
+    H.shoot(f, {
+      hx: 23,
+      hy: 51,
+      vx: 7.2,
+      r: 12,
+      hit: packet,
+      life: 66,
+      clash: true,
+      ...extra,
+      resistance: active.resistance,
+    })
   // Share impact primitives; direction, range, release cadence and follow-through belong to each art.
   function release(f, entry, n) {
+    active = entry
     const { effect: e, damage: d, range, impulses } = entry
     if (!d) return fire(f, e, n)
     const end = n === impulses - 1
@@ -219,6 +246,7 @@ export function register(H, id, r, health, emit) {
   }
   for (const entry of arts[id]) {
     const { key, keys, name, mp, effect: e } = entry
+    const rising = e === 'rise' || e === 'spring'
     const ult = key === 'ult',
       start = ult ? 13 : ['quake', 'break'].includes(e) ? 12 : e === 'spin' ? 9 : e === 'dash' ? 5 : 6
     const count =
@@ -237,6 +265,10 @@ export function register(H, id, r, health, emit) {
         t: e === 'moon' ? 14 : e === 'spin' || e === 'vortex' ? 10 : e === 'flurry' ? 4 : 6,
         vy: (e === 'rise' && id === 0) || e === 'spring' ? 10 : undefined,
         vx: e === 'express' ? 14 : e === 'flurry' ? 4 : e === 'rise' && id === 2 ? -5 : undefined,
+        // A rising strike sweeps from below the hands through the head, including the take-off frame.
+        reflect: entry.reflect
+          ? { x: -6, y: rising ? -16 : 6, w: rising ? 85 : 93, h: rising ? 147 : 105, power: entry.reflect }
+          : null,
         spawn: (f) => release(f, entry, n),
       })
     frames.push({ p: 'guard', t: ult ? 19 : 10 })
@@ -252,6 +284,7 @@ export function register(H, id, r, health, emit) {
     }
     def.actions[key] = {
       tag: 'special',
+      priority: entry.priority,
       mp,
       needGround: true,
       frames,
@@ -261,7 +294,7 @@ export function register(H, id, r, health, emit) {
       range: entry.range,
       onStart(f) {
         if (f.fi === 0) f.mem.extra = 0
-        if (ult || e === 'spin' || e === 'pages') f.superArmor = start + (e === 'moon' ? 20 : count * 6)
+        f.superArmor = entry.armor
         if (f.fi === 0) emit(f, ult ? 'banner' : 'call', f.slot, name)
       },
     }

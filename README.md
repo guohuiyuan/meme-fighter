@@ -23,10 +23,12 @@ npm start
 打开[本机试玩](http://127.0.0.1:4173/toy/meme-fighter/)。Q / E 翻页，数字 1–5 选当前页角色。点名牌或按 F 切换要选的一方，Enter 人机，Z 双人，I 出招表，P 暂停。WASD 移动，J/K/L 攻跳防，按住 U 连滚。O、H、R、T 按角色招式表放招。2P 用方向键、Z/X/C 攻跳防，按住 V 连滚，B、N、M、逗号对应招式。按 F2 显示判定框，F3 暂停，F4 单步。青框是受击范围，红框是攻击范围，地面色带表示纵深。
 
 - 点选人页右上角或按 C 循环切换简单、普通、困难、极难。左上角喇叭控制总静音，音符单独控制配乐。单人可用 M 切换战斗曲《月夜疾斗》。
-- 初始开放五人。人机出招并完成一局，胜利按难度分别得 2 / 3 / 4 / 6 分，平负得 1 分。累计 2 分解锁智谱娘，37 分起解锁 SS 级，60 分集齐。可以直接选择锁定角色作为电脑对手。
+- 抖音全员开放。B 站 Toy 仅冬装鲸、小白龙、工牌鲸三人需要关注本作 UP 主，选中后点「检测解锁」。人机可提前挑战所有角色。积分仅记录战绩。强度按模型真人偏好分档，见[分档与 64 招配置](docs/COMBAT.md)。
+- B 站专属规则在 [access.js](platform/bilibili/access.js) 顶部修改，改完重新构建。默认 `mode: 'follow'` 只查关注，`'open'` 全开放，`'triple'` 需填写 `bvid`，同时核验关注和该视频的点赞、投币、收藏。普通本地浏览器无法查 B 站账号，未通过时保留锁定。
 - 普攻连按派生连段，贴近踉跄的对手可抓住。方向加攻击投掷。双击方向跑动，跑动中可以攻击、防御或冲跳，空中再按跳可前冲或反向后撤，击飞后按跳受身，倒地按上或下加防侧滚。
 - 按住「闪」连续翻滚，上下换线，左右决定下一滚的方向。跑动时也可按住方向和防御连滚。倒地双推方向可脱身。翻滚末段能被打中，体力不足时破绽更长。
 - 技能按钮标出 MP 消耗。开局满蓝，蓝量和出招状态允许即可施放，不用等技能冷却。完整规则见 PRODUCT.md。
+- 正面防御可减伤，连续格挡可能破防。对手眩晕后补两记轻拳，松开攻击走近抓住。面对霜白吐息，可用 Grok 娘的挑月斧在弹体碰到前反弹。
 
 - 安装抖音小站 CLI 后执行 `npm run build`，输出 `dist/bilibili/`、`dist/bilibili.zip`、`dist/douyin/`、`dist/douyin.zip`。Toy 的入口必须在 ZIP 根目录。抖音交付用 CLI 生成的 ZIP，不能直接压缩 H5 工作目录。
 - 如需抖音外竖里横版，执行 `node scripts/build.mjs --landscape`，输出到 `dist/landscape/`。此选项只改容器方向声明。构建会重建对应的生成目录，勿在其中编辑。
@@ -44,12 +46,14 @@ node tests/balance.mjs
 node tests/ladder.mjs rank 14
 node tests/ladder.mjs cpu 19
 node tests/archive.mjs
+node tests/toy-sdk.mjs
 node tests/record.mjs
 npm.cmd run e2e
 node scripts/build.mjs --test
 node tests/unlocks.mjs
 node tests/gallery.mjs
 node tests/contact.mjs
+node tests/defense.mjs --record
 node tests/roll-camera.mjs --record
 node tests/art.mjs
 ./scripts/verify.ps1
@@ -71,4 +75,4 @@ node tests/art.mjs
 本项目原创代码采用 [GNU Affero General Public License v3.0](LICENSE)（`AGPL-3.0-only`）。
 
 - 角色设定补全和相应美术改编按 [CC BY-NC-SA 4.0](https://creativecommons.org/licenses/by-nc-sa/4.0/) 共享。原始立绘和角色形象的权利归各自权利人，部分原作授权尚待核实。使用前请查阅[素材署名](assets/credits.txt)和[上游授权记录](https://github.com/lmy414/ai-chan-sheets/blob/bb4b344e8f31cf577d90bde6b9612259561fd638/版权与授权.md)。
-- Noto Sans SC 字体子集采用 [SIL Open Font License 1.1](assets/OFL-NotoSansSC.txt)。抖音 SDK、平台模板和第三方依赖各自沿用原许可条款。
+- Noto Sans SC 字体子集采用 [SIL Open Font License 1.1](assets/OFL-NotoSansSC.txt)。[B 站 Toy SDK](https://www.bilibili.com/toy/publish/sdk)（[官方脚本](https://s1.hdslb.com/bfs/seed/toy/app/sdk/toy-sdk.js)随 Toy 包提供）、抖音 SDK、平台模板和第三方依赖各自沿用原许可条款。

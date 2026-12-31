@@ -1,4 +1,5 @@
-import { levels, winPoints, costs, rank, ranks } from './progress.js'
+import { rank } from './models.js'
+import { levels, winPoints, locked } from './progress.js'
 import { pageSize, groups, compact } from './catalog.js'
 import { arts, mana } from './arts.js'
 import { ink, gold, white, pink, blue, pen, region, button } from './paint.js'
@@ -262,14 +263,19 @@ export function menu(h, state, images, now, feed = false, pressed = '') {
       cardW * 0.89,
     )
     c.restore()
-    if (costs[i] > state.points && !state.editEnemy) {
+    const badge = rank(i),
+      grade = badge === 'SS' ? gold : badge === 'S' ? '#ff86cc' : badge === 'A' ? blue : white
+    const sz = Math.min(21, cardW * 0.205)
+    bar(cardW * 0.33, -cardH * 0.405, sz * 1.53, sz * 1.27, ink, 2)
+    txt(badge, cardW * 0.33, -cardH * 0.405, sz, grade, 0, 0.09)
+    if (locked(state, i) && !state.editEnemy) {
       bar(0, -cardH * 0.103, cardW - 4, cardH * 0.768, '#100d255a', sk * 0.76)
       bar(0, 0, cardW * 0.95, cardH * 0.25, ink, 3)
       const n = Math.min(cardH * 0.18, cardW * 0.2)
       const ax = -cardW * 0.28
       disc(ax, -n * 0.16, n * 0.31, ink, 2, gold)
       rect(ax - n * 0.45, -n * 0.08, n * 0.9, n * 0.61, gold)
-      txt(costs[i] + '分', cardW * 0.1, 0, n, gold, 0, 0.05, ink, 'center', cardW * 0.56)
+      txt('Q版', cardW * 0.1, 0, n, gold, 0, 0.05, ink, 'center', cardW * 0.56)
     }
     if (sel >= 0) {
       bar(-cardW * 0.5 + 31 + sk, -cardH * 0.5 + 9, 60, 32, color, 5, 3)
@@ -280,24 +286,12 @@ export function menu(h, state, images, now, feed = false, pressed = '') {
   }
   const gap = rowY - cardH * 0.5 - cut
   const gy = cut + gap * 0.56
-  const need = costs.find((n) => n > state.points)
-  const locked = state.locked != null && costs[state.locked] > state.points
-  const info = locked
-    ? roster[state.locked].name + '  还差 ' + (costs[state.locked] - state.points) + ' 分解锁'
-    : (state.editEnemy ? '选择对手' : '选择斗士') +
-      '  ' +
-      (page + 1) +
-      '/4    ' +
-      groups[page] +
-      '  ' +
-      ranks[page] +
-      ' 级'
+  const info = (state.editEnemy ? '选择对手' : '选择斗士') + '  ' + (page + 1) + '/4    ' + groups[page]
   const progress =
-    (state.saveFailed ? '暂存  ' : '胜 +' + winPoints[state.difficulty] + '   ') +
-    (need ? '积分 ' + state.points + ' / ' + need : '全员解锁')
+    (state.saveFailed ? '暂存  ' : '胜 +' + winPoints[state.difficulty] + '   ') + '积分 ' + state.points
   const scale = Math.min(25, Math.max(17, gap * 0.57))
   const half = Math.min(bw * 0.45, allW * 0.52)
-  txt(info, x - half, gy, scale, locked ? gold : white, 0, 0.05, ink, 'left', half * 1.22)
+  txt(info, x - half, gy, scale, white, 0, 0.05, ink, 'left', half * 1.22)
   txt(progress, x + half, gy, scale, gold, 0, 0.05, ink, 'right', half * 0.73)
   const btnW = Math.min(bw - 26, Math.max(allW, 540), 900)
   const gapTop = rowY + cardH * 0.5,
@@ -338,6 +332,56 @@ export function menu(h, state, images, now, feed = false, pressed = '') {
       'center',
       Math.min(160, bw * 0.5 - btnW * 0.5 - 18),
     )
+  if (state.locked != null) {
+    const W = Math.min(bw * 0.95, 620),
+      Hbox = Math.min(440, bh * 0.8),
+      mid = top + bh / 2
+    const triple = state.gate === 'triple'
+    rect(0, 0, w, H, '#07051bbf')
+    bar(x, mid, W, Hbox, ink, 8, 4, gold)
+    txt('解锁 Q 版斗士', x, mid - Hbox * 0.32, Math.min(44, Hbox * 0.114), gold, 1, 0.1)
+    txt(
+      '冬装鲸  /  小白龙  /  工牌鲸',
+      x,
+      mid - Hbox * 0.157,
+      Math.min(29, Hbox * 0.078),
+      white,
+      0,
+      0,
+      ink,
+      'center',
+      W * 0.93,
+    )
+    txt(
+      triple ? '关注作者并三连 ' + state.video : '关注本作 UP 主后，回来检测',
+      x,
+      mid,
+      Math.min(28, Hbox * 0.072),
+      blue,
+      0,
+      0,
+      ink,
+      'center',
+      W * 0.91,
+    )
+    txt(
+      state.notice || '一次检测，三人同时解锁',
+      x,
+      mid + Hbox * 0.13,
+      Math.min(25, Hbox * 0.068),
+      white,
+      0,
+      0,
+      ink,
+      'center',
+      W * 0.9,
+    )
+    const back = region('back', x - W * 0.244, mid + Hbox * 0.33, W * 0.39, Hbox * 0.209)
+    const check = region('check', x + W * 0.204, mid + Hbox * 0.33, W * 0.48, Hbox * 0.209)
+    button(p, back, '返回', '#654abb')
+    button(p, check, state.checking ? '检测中' : '检测解锁', gold)
+    return [back, check]
+  }
   audioButtons(p, b, state, zones)
   const dw = Math.min(190, bw * 0.211),
     dx = b.right - dw * 0.5 - 7

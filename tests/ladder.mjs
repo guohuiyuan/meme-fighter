@@ -1,3 +1,5 @@
+import { rank } from '../src/models.js'
+const tier = (id) => ['B', 'A', 'S', 'SS'].indexOf(rank(id))
 import { Worker, isMainThread, workerData, parentPort } from 'node:worker_threads'
 import { availableParallelism } from 'node:os'
 import { match, step, roster } from '../src/combat.js'
@@ -88,10 +90,8 @@ if (!isMainThread) {
       for (let j = i + 1; j < 4; j++)
         report(
           j + ' vs ' + i,
-          rows.filter(
-            ([a, b]) => Math.floor(Math.min(a, b) / 5) === i && Math.floor(Math.max(a, b) / 5) === j,
-          ),
-          (r) => r[2] >= 0 && Math.floor(r[r[2]] / 5) === j,
+          rows.filter(([a, b]) => Math.min(tier(a), tier(b)) === i && Math.max(tier(a), tier(b)) === j),
+          (r) => r[2] >= 0 && tier(r[r[2]]) === j,
         )
   }
 }

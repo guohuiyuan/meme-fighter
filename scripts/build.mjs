@@ -28,6 +28,7 @@ if (!landscape) {
     for (const f of fs.readdirSync(dir)) {
       assets[f] = file(f, fs.readFileSync(dir + '/' + f))
     }
+  assets['toy-sdk.js'] = file('toy-sdk.js', fs.readFileSync('platform/bilibili/toy-sdk.js'))
   const engine = file('phaser.min.js', fs.readFileSync('node_modules/phaser/dist/phaser.min.js'))
   file('Phaser-LICENSE.txt', fs.readFileSync('node_modules/phaser/LICENSE.md'))
   const bundle = await build({

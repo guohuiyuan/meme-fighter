@@ -13,6 +13,8 @@ for (const [id, length, start, end, noise] of [
   ['ult', 0.68, 230, 25, 0.72],
   ['impact', 0.31, 260, 27, 0.46],
   ['ko', 0.54, 120, 32, 0.55],
+  ['shatter', 0.45, 340, 51, 0.6],
+  ['reflect', 0.28, 620, 1940, 0.13],
 ]) {
   const samples = Buffer.alloc(2 * Math.round(length * 44100))
   let phase = 0,
@@ -23,6 +25,20 @@ for (const [id, length, start, end, noise] of [
     lp += (seed / 1073741824 - 1 - lp) * (0.52 - 0.43 * u)
     phase += ((2 * Math.PI) / 44100) * (end + (start - end) * (1 - u) ** 3)
     const env = id === 'swish' ? Math.sin(Math.PI * u) ** 2 : Math.min(u * 100, 1) * (1 - u) ** 2
+    if (id === 'shatter' || id === 'reflect') {
+      const t = i / 44100,
+        shatter = id === 'shatter'
+      const metal = [890, 1325, 2140, 3180].reduce((sum, hz, n) => {
+        const dt = Math.max(0, t - (shatter ? n * 0.024 : n * 0.003))
+        return sum + Math.sin(2 * Math.PI * hz * dt) * Math.exp(-dt * (16 + n * 4))
+      }, 0)
+      const snap = lp * 3 * Math.exp(-t * 75)
+      const signal = shatter
+        ? snap + metal * 0.45 + Math.sin(phase) * Math.exp(-t * 14) + lp * 1.5 * Math.exp(-t * 9)
+        : snap + metal * 0.26 + Math.sin(phase) * Math.exp(-t * 15)
+      samples.writeInt16LE(Math.round(29700 * Math.tanh(signal) * Math.min(1, 10 * (1 - u))), 2 * i)
+      continue
+    }
     // Transient snap, rapidly descending drum body, then the reflected thump.
     if (['hit', 'impact', 'land', 'block'].includes(id)) {
       const t = i / 44100

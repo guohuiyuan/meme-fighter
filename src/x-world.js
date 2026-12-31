@@ -3,6 +3,9 @@ const clamp = (x, a, b) => Math.max(a, Math.min(b, x))
 const ticks = (n) => Math.round(n * 1.98)
 const overlap = (a, b) => a.x < b.x + b.w && a.x + a.w > b.x && a.y < b.y + b.h && a.y + a.h > b.y
 const body = (tag, p, t = 1, next = 'stand', ctrl = 0) => ({ tag, frames: [{ p, t }], next, ctrl })
+// Guard load is independent of stamina, decaying once per nominal 33 ms.
+export const guardLimit = 180
+const pressure = (h) => h.pressure ?? [h.ranged ? 42 : 55, 72, 95, 135, 200][h.brk || 0]
 function basics(def) {
   const axe = def.id === 4
   function strike(p, t, dmg, fall, range, vx, vy, cancelTo, tag = 'attack') {
@@ -14,6 +17,7 @@ function basics(def) {
       h: 65,
       dmg: dmg + (axe ? 3 : 0),
       fall,
+      pressure: (heavy ? 102 : p === 'punch3' ? 91 : p === 'punch2' ? 65 : 54) + (axe ? 9 : 0),
       vx,
       vy,
       brk: heavy ? 2 : axe ? 1 : 0,
@@ -53,6 +57,9 @@ function basics(def) {
     hurt1: body('hurt', 'hurtHi', 11),
     hurt2: body('hurt', 'hurtHi', 15),
     hurt3: body('hurt', 'hurtHi', 9, 'dizzy'),
+    breakGuard: body('dizzy', 'hurtHi', 58),
+    breakJab: body('dizzy', 'hurtHi', 34),
+    breakGrab: body('dizzy', 'hurtHi', 42),
     dizzy: body('dizzy', 'hurtHi', 35),
     fall: body('fall', 'hurtHi', 150, 'fall'),
     lying: body('lying', 'land', 24, 'rise'),
@@ -121,6 +128,7 @@ export function createBattle({ VFX, SFX, Keyboard }, seed) {
       const p = {
         ...s,
         src,
+        originalId: src.def.id,
         x: src.x + src.facing * s.hx,
         y: src.y + s.hy,
         z: src.z,
@@ -168,6 +176,9 @@ export function createBattle({ VFX, SFX, Keyboard }, seed) {
         airStrike: false,
         fall: 0,
         dizzy: 0,
+        pressure: 0,
+        broken: 0,
+        followHits: 0,
         hitstop: 0,
         weight: 0,
         flash: 0,
@@ -192,7 +203,9 @@ export function createBattle({ VFX, SFX, Keyboard }, seed) {
       return !this.invul && !this.ko && this.tag !== 'lying' && !this.grabbedBy
     }
     isGuarding(x) {
-      return (this.tag === 'guard' || this.tag === 'guardHit') && (x - this.x) * this.facing >= 0
+      return (
+        !this.broken && (this.tag === 'guard' || this.tag === 'guardHit') && (x - this.x) * this.facing >= 0
+      )
     }
     spend(n) {
       if (this.sp < n) return false
@@ -226,6 +239,9 @@ export function createBattle({ VFX, SFX, Keyboard }, seed) {
           }
           if (opponent) this.facing = Math.sign(opponent.x - this.x) || this.facing
         }
+      }
+      if (this.broken && ['stand', 'rise', 'fall', 'grabbed', 'sleep'].includes(key)) {
+        this.pressure = this.broken = this.followHits = 0
       }
       this.actionId = key
       this.action = this.actions[key]
@@ -291,21 +307,28 @@ export function createBattle({ VFX, SFX, Keyboard }, seed) {
     }
     takeHit(h, src, w) {
       if (!this.canBeHit()) return false
-      const dir = Math.sign(this.x - src.x) || src.facing
-      const guard = this.isGuarding(src.x)
-      const block = guard && h.brk !== 4 && this.spend(18 + (h.brk || 0) * 18)
+      // Projectiles approach independently of their owners.
+      const dir = h.incoming || Math.sign(this.x - src.x) || src.facing
+      const guard = this.isGuarding(this.x - dir)
+      if (guard) this.pressure += pressure(h)
+      const brokenNow = guard && this.pressure > guardLimit
+      const block = guard && !brokenNow
+      const follow =
+        this.broken &&
+        this.followHits < 2 &&
+        !h.ranged &&
+        !h.knockdown &&
+        src.tag === 'attack' &&
+        (h.fall ?? 60) < 120 &&
+        !this.airborne()
       // Sustained strings scale per victim, never across a crowd or a new exchange.
       const scale = 1 - Math.min(0.48, Math.max(0, (this.string || 0) - 2) * 0.18)
       const raw = Math.round((h.dmg || 0) * (src.def?.force ?? 1) * scale),
-        absorb = block ? 0 : Math.min(raw, this.status.shield)
+        absorb = guard ? 0 : Math.min(raw, this.status.shield)
       this.status.shield -= absorb
-      const damage = block ? Math.ceil(raw * 0.09) : raw - absorb
-      const resist = !damage || block || this.superArmor > 0
-      if (guard && !block) {
-        VFX.popup('破防', this.x, 0, this.z)
-        this.sp = 0
-        this.rest = 0
-      }
+      const damage = guard ? Math.ceil(raw * 0.1) : raw - absorb
+      const armored = this.superArmor > 0 && (h.priority ?? 1) <= (this.action.priority ?? 1) && h.brk !== 4
+      const resist = !damage || guard || armored
       this.hp = Math.max(0, this.hp - damage)
       const fall = h.fall ?? 60
       if (!resist) {
@@ -313,13 +336,34 @@ export function createBattle({ VFX, SFX, Keyboard }, seed) {
         this.dizzy += h.dizzy ?? 30
       }
       const launch =
-        !resist && (this.fall > 180 || h.knockdown || this.airborne() || this.tag === 'fall' || !this.hp)
-      const heavy = launch || (!resist && (fall >= 120 || this.fall > 120 || guard))
+        !resist &&
+        !follow &&
+        (this.fall > 180 || h.knockdown || this.airborne() || this.tag === 'fall' || !this.hp)
+      const heavy = brokenNow || launch || (!resist && (fall >= 120 || this.fall > 120))
       this.weight = launch ? 4 : resist ? 0 : this.fall <= 60 ? 1 : this.fall <= 120 ? 2 : 3
-      this.hitstop = Math.max(this.hitstop, ticks(block ? 2 : (h.stun ?? (heavy ? 5 : 4))))
-      if (!h.ranged) src.hitstop = Math.max(src.hitstop, ticks(block ? 1 : (h.selfStun ?? (heavy ? 3 : 2))))
+      this.hitstop = Math.max(
+        this.hitstop,
+        ticks(armored ? 1 : brokenNow ? 7 : block ? (h.stun ?? 4) + 1 : (h.stun ?? (heavy ? 5 : 4))),
+      )
+      if (!h.ranged)
+        src.hitstop = Math.max(
+          src.hitstop,
+          ticks(brokenNow ? 3 : block ? 2 : (h.selfStun ?? (heavy ? 3 : 2))),
+        )
       if (!this.hp) this.killBy(src, w)
-      else if (block) {
+      else if (brokenNow) {
+        this.setAction('breakGuard')
+        this.broken = 120
+        this.followHits = this.fall = this.string = 0
+        this.weight = 3
+        this.flash = 12
+        this.vx = dir * 3.35
+        this.pad.consume()
+        this.basicBuffer = 0
+        this.buffer = null
+        VFX.burst('shatter', this.x - dir * 20, this.y + 54, this.z, { victim: this, src })
+        VFX.zoomPunch()
+      } else if (block) {
         this.setAction('guardHit')
         this.vx = dir * Math.max(0.5, Math.abs(h.vx ?? 2) / 2)
       } else if (!resist) {
@@ -327,12 +371,19 @@ export function createBattle({ VFX, SFX, Keyboard }, seed) {
         const push = dir * (h.vx ?? 2)
         // Keep same-direction momentum, and let an opposing hit subtract from it.
         this.vx = this.vx * push < 0 ? this.vx + push : Math.abs(this.vx) > Math.abs(push) ? this.vx : push
-        if (launch) {
+        if (follow) {
+          this.followHits++
+          this.setAction(this.followHits === 1 ? 'breakJab' : 'breakGrab')
+          this.vx = dir * 0.85
+        } else if (launch) {
           this.setAction('fall')
           this.vy = h.vy || 6
           this.bounced = false
           this.wall = false
-        } else this.setAction(guard ? 'dizzy' : 'hurt' + this.weight)
+        } else {
+          this.broken = this.followHits = 0
+          this.setAction('hurt' + this.weight)
+        }
         this.flash = 12
       }
       if (!block && damage) {
@@ -349,7 +400,7 @@ export function createBattle({ VFX, SFX, Keyboard }, seed) {
         { facing: -dir, victim: this, src, lift: launch },
       )
       VFX.shake(block ? 2 : launch ? 12 : heavy ? 8 : 4)
-      SFX.play(block || !damage ? 'block' : heavy ? 'hitHeavy' : 'hitLight')
+      SFX.play(brokenNow ? 'guardBreak' : block || !damage ? 'block' : heavy ? 'hitHeavy' : 'hitLight')
       if (launch) VFX.zoomPunch()
       return true
     }
@@ -454,20 +505,23 @@ export function createBattle({ VFX, SFX, Keyboard }, seed) {
         this.setAction(running ? 'runAttack' : 'attack1')
         return
       }
-      if (x) {
+      if (x || z) {
         const v = H.world.fighters.find(
           (v) =>
             v.team !== this.team &&
-            v.tag === 'dizzy' &&
-            (v.x - this.x) * x > 0 &&
-            Math.abs(v.x - this.x) < 48 &&
+            (v.tag === 'dizzy' || v.actionId === 'hurt3') &&
+            v.canBeHit() &&
+            ((v.x - this.x) * x > 0 || (v.z - this.z) * z > 0) &&
+            Math.abs(v.x - this.x) < 49 &&
             Math.abs(v.z - this.z) < 12,
         )
         if (v) {
+          this.facing = Math.sign(v.x - this.x) || this.facing
           this.setAction('grabbing')
           v.setAction('grabbed')
           this.grabbing = v
           v.grabbedBy = this
+          v.hitstop = 0
           this.vx = v.vx = 0
           SFX.play('grab')
           return
@@ -500,6 +554,10 @@ export function createBattle({ VFX, SFX, Keyboard }, seed) {
     }
     update(pulse) {
       if (this.ko) this.koTimer++
+      if (pulse) {
+        if (this.pressure > 0) this.pressure--
+        if (this.broken > 0) this.broken--
+      }
       if (this.hitstop > 0) {
         this.hitstop--
         return
@@ -647,6 +705,7 @@ export function createBattle({ VFX, SFX, Keyboard }, seed) {
       if (f.action.ctrl === 1) return { A: d < 72 && f.vy < 0 && f.y < 68 }
       if (f.tag === 'hurt' || f.tag === 'dizzy' || f.tag === 'rise') this.wait = 0
       if (f.tag === 'fall') return { J: random() < (strong ? 0.18 : easy ? 0 : 0.035) }
+      if (f.action.cancelTo && t.broken) return { A: t.followHits < 2 && f.fi === 2 }
       if (f.action.cancelTo) {
         if (
           f.confirmed &&
@@ -662,7 +721,30 @@ export function createBattle({ VFX, SFX, Keyboard }, seed) {
         return { A: f.fi === 2 && random() < (strong ? 1 : easy ? 0.09 : 0.77) }
       }
       if (f.action.ctrl !== 2 && f.tag !== 'guard') return {}
+      if (t.broken && Math.abs(z) < 12) {
+        if (strong && t.followHits < 2 && d < 65) return { ...h, A: true }
+        return h
+      }
       if (strong) {
+        const lift = f.actions.lift
+        const shot =
+          lift?.priority === 3 &&
+          f.mp >= lift.mp &&
+          !f.airborne() &&
+          H.world.projs.find(
+            (p) =>
+              p.team !== f.team &&
+              p.resistance &&
+              Math.abs(f.z - p.z) < 13 &&
+              p.vx * (f.x - p.x) > 0 &&
+              Math.abs(f.x - p.x) > Math.abs(p.vx) * 6 + p.r + 14 &&
+              Math.abs(f.x - p.x) < Math.abs(p.vx) * 6 + 76,
+          )
+        if (shot && random() < (master ? 0.84 : 0.23)) {
+          f.facing = -shot.facing
+          f.requestAction('lift')
+          return {}
+        }
         if (master && d < 75 && Math.abs(z) < 14 && t.tag === 'attack' && t.fi === 1 && f.sp > 24) {
           f.facing = x || f.facing
           this.wait = 0
@@ -794,6 +876,51 @@ export function createBattle({ VFX, SFX, Keyboard }, seed) {
     add(f) {
       this.fighters.push(f)
     }
+    reflect(p) {
+      let winner,
+        best = Infinity
+      for (const f of this.fighters) {
+        if (f.team === p.team || f.ko || f.broken || f.facing * p.vx >= 0 || Math.abs(f.z - p.z) > 13)
+          continue
+        const frame = f.action.frames[f.fi]
+        const area = frame.reflect || frame.hit
+        if (!area || (area.power ?? (area.brk ? 2 : 1)) < p.resistance) continue
+        const dx = (p.x - f.x) * f.facing
+        if (
+          dx < 0 ||
+          dx >= best ||
+          !overlap(p.box(), {
+            x: f.x + (f.facing > 0 ? area.x : -area.x - area.w),
+            y: f.y + area.y,
+            w: area.w,
+            h: area.h,
+          })
+        )
+          continue
+        winner = f
+        best = dx
+      }
+      if (!winner) return false
+      VFX.burst('reflect', p.x, p.y, p.z, { victim: winner })
+      SFX.play('reflect')
+      VFX.shake(5)
+      winner.hitstop = Math.max(winner.hitstop, 3)
+      // Keep enough flight time to reach the former owner, even at maximum cast range.
+      p.life = Math.max(p.life, Math.ceil(Math.abs(p.x - p.src.x) / Math.abs(p.vx)) + 2)
+      p.src = winner
+      p.team = winner.team
+      p.vx = -p.vx
+      p.facing = -p.facing
+      p.x += 2 * p.vx
+      p.z += 2 * p.vz
+      p.touched.clear()
+      p.hits = 1
+      p.resistance = 1
+      p.turn = 0
+      p.returning = false
+      p.reflected = true
+      return true
+    }
     update() {
       const pulse = Math.floor(((this.time + 1) * 50) / 99) !== Math.floor((this.time * 50) / 99)
       this.time++
@@ -827,7 +954,7 @@ export function createBattle({ VFX, SFX, Keyboard }, seed) {
           const connect = (f, t, h) => {
             if (h && !f.hitList[t.slot] && overlap(h, t.bdy()) && t.takeHit(h, f, this)) {
               f.hitList[t.slot] = true
-              f.confirmed = true
+              f.confirmed = t.actionId !== 'breakGuard'
             }
           }
           connect(a, b, u)
@@ -859,6 +986,7 @@ export function createBattle({ VFX, SFX, Keyboard }, seed) {
           p.dead = true
           continue
         }
+        if (p.resistance && this.reflect(p)) continue
         const enemy = this.projs.find(
           (q) =>
             !q.dead &&
@@ -877,7 +1005,7 @@ export function createBattle({ VFX, SFX, Keyboard }, seed) {
         for (const t of this.fighters) {
           if (t.team === p.team || p.touched.has(t) || Math.abs(t.z - p.z) > 13 || !overlap(p.box(), t.bdy()))
             continue
-          if (t.takeHit({ ...p.hit, ranged: true }, p.src, this)) {
+          if (t.takeHit({ ...p.hit, incoming: p.facing, ranged: true }, p.src, this)) {
             p.touched.add(t)
             if (!--p.hits) {
               p.dead = true

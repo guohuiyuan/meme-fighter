@@ -1,3 +1,4 @@
+import { installAccess } from './access.js'
 import { initProgress, restore, snapshot } from '../../src/progress.js'
 import { loadout } from '../../src/loadout.js'
 import { play } from '../../src/play.js'
@@ -32,6 +33,7 @@ class Fighter extends Phaser.Scene {
     document.fonts.load('900 40px Arena')
     const h = { canvas, ctx: this.game.context, font: 'Arena, sans-serif', store: state, platform: 'toy' }
     initProgress(state)
+    installAccess(h, './' + res['toy-sdk.js'])
     const key = 'meme-fighter.progress.v1'
     try {
       const saved = localStorage.getItem(key)

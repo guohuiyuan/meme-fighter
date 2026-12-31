@@ -1,3 +1,5 @@
+import { verify } from '../platform/bilibili/access.js'
+import { models } from '../src/models.js'
 import { initProgress, settle, snapshot, restore } from '../src/progress.js'
 import test from 'node:test'
 import assert from 'node:assert/strict'
@@ -324,7 +326,9 @@ test('Claude breaks a guard, Qwen steps back, winter whale wake-up bonus applies
   run(c, 1, { slam: true, second: { guard: true } })
   run(c, 14, { second: { guard: true } })
   assert.ok(c.fx.some((e) => e.text === '破防'))
-  assert.ok(q.hp <= q.maxhp - 42)
+  assert.equal(q.hp, q.maxhp - 5)
+  assert.equal(q.actionId, 'breakGuard')
+  assert.equal(q.vy, 0)
   const g = duel(2),
     [a] = near(g),
     x = a.x
@@ -576,23 +580,25 @@ test('only completed active human CPU matches count, once each', () => {
   settle(s, match)
   settle(s, match)
   assert.equal(s.points, 6)
-  assert.deepEqual(match.reward.unlocked, [5, 6, 7])
+  assert.deepEqual(match.reward, { points: 6 })
   for (const difficulty of [1, 2, 3, 4]) settle(s, { end: true, participated: true, winner: 0, difficulty })
   assert.equal(s.points, 21)
   settle(s, { end: true, participated: true, winner: 1, difficulty: 4 })
   assert.equal(s.points, 22)
 })
-test('locked character may be challenged without a roster swap bypass', () => {
-  const s = { first: 1, second: 0, points: 59, editEnemy: true }
-  select(s, 'id19')
-  select(s, 'id1')
-  assert.deepEqual([s.first, s.second], [1, 19])
-  s.editEnemy = false
-  select(s, 'id19')
-  assert.equal(s.first, 1)
-  s.points = 60
-  select(s, 'id19')
-  assert.deepEqual([s.first, s.second], [19, 1])
+test('only chibis need verification on Toy, including opponent swaps', () => {
+  for (const id of [3, 12, 13]) {
+    const s = { first: 1, second: 0, gate: 'follow', points: 1000, editEnemy: true }
+    select(s, 'id' + id)
+    select(s, 'id1')
+    assert.deepEqual([s.first, s.second], [1, id])
+    s.editEnemy = false
+    select(s, 'id' + id)
+    assert.equal(s.first, 1)
+    s.verified = true
+    select(s, 'id' + id)
+    assert.deepEqual([s.first, s.second], [id, 1])
+  }
 })
 test('saved data is validated atomically and late loads preserve new play', () => {
   const s = { points: 3, difficulty: 4 }
@@ -625,4 +631,143 @@ test('difficulty changes tactics without altering fighter resources or damage', 
   assert.ok(b.ai.read().G)
   a.fi = 2
   assert.ok(b.ai.read().A)
+})
+test('guard load decays independently of SP and breaks strictly above 180', () => {
+  const g = duel(),
+    w = engineWorld(g),
+    [a, b] = near(g)
+  b.sp = 0
+  b.setAction('guard')
+  b.takeHit({ pressure: 180, dmg: 50 }, a, w)
+  assert.equal(b.hp, b.maxhp - 5)
+  assert.equal(b.tag, 'guardHit')
+  run(g, 6, { second: { guard: true } })
+  assert.equal(b.pressure, 177)
+  b.takeHit({ pressure: 4, dmg: 20, knockdown: true }, a, w)
+  assert.equal(b.actionId, 'breakGuard')
+  run(g, 78)
+  assert.equal(b.tag, 'stand')
+  assert.equal(b.pressure, 0)
+  assert.equal(b.broken, 0)
+})
+test('blocking fails from behind regardless of owner position', () => {
+  const g = duel(),
+    w = engineWorld(g),
+    [a, b] = near(g)
+  b.setAction('guard')
+  b.takeHit({ ranged: true, incoming: -1, dmg: 20 }, a, w)
+  assert.equal(b.hp, b.maxhp - 20)
+  assert.equal(b.tag, 'hurt')
+  assert.equal(b.pressure, 0)
+})
+test('hold attack to break, confirm two jabs, walk in, grab and throw', () => {
+  const g = duel(),
+    [a, b] = near(g)
+  const order = []
+  for (let i = 0; i < 130; i++) {
+    run(g, 1, { attack: true, second: { guard: true } })
+    if (order.at(-1) !== b.actionId) order.push(b.actionId)
+    if (b.followHits === 2) break
+  }
+  assert.deepEqual(order, ['guard', 'guardHit', 'breakGuard', 'breakJab', 'breakGrab'])
+  assert.equal(b.y, 0)
+  for (let i = 0; i < 32 && !a.grabbing; i++) run(g, 1, { x: 1, second: { guard: true } })
+  assert.equal(a.grabbing, b)
+  assert.equal(b.grabbedBy, a)
+  run(g, 1, { x: 1, attack: true })
+  assert.equal(b.tag, 'fall')
+  assert.equal(b.grabbedBy, null)
+})
+function incomingWave(caster, button, ticks, defender = 4) {
+  const g = match(defender, caster, false, 32, false, true)
+  const [a, b] = engineWorld(g).fighters
+  run(g, 1, { second: { skill: true } })
+  run(g, ticks - 1)
+  run(g, 1, { [button]: true })
+  return { g, a, b }
+}
+test('normal guard absorbs ice, jab loses, rising axe reflects and scores even at full range', () => {
+  for (const key of ['guard', 'attack', 'lift']) {
+    const { g, a, b } = incomingWave(6, key, 21)
+    run(g, 6, { [key]: true })
+    if (key === 'guard') {
+      assert.equal(a.tag, 'guardHit')
+      assert.equal(a.maxhp - a.hp, Math.ceil(Math.round(50 * b.def.force) * 0.1))
+      assert.equal(a.pressure, 117) // 118 on impact, one pressure tick has elapsed
+    } else if (key === 'attack') assert.equal(a.tag, 'fall')
+    else {
+      assert.equal(g.shots[0].owner, 0)
+      assert.ok(g.shots[0].reflected && g.shots[0].dir === 1)
+      assert.equal(a.hp, a.maxhp)
+      run(g, 28)
+      assert.ok(b.hp < b.maxhp)
+      assert.equal(g.fighters[0].damage, b.maxhp - b.hp)
+      assert.equal(g.fighters[1].damage, 0)
+    }
+  }
+})
+test('timed jab returns a light bubble with sleep intact and no friendly damage', () => {
+  const { g, a, b } = incomingWave(3, 'attack', 36)
+  run(g, 41)
+  assert.equal(b.tag, 'sleep')
+  assert.equal(a.hp, a.maxhp)
+})
+test('rising armor costs HP, loses to higher priority and ends on recovery', () => {
+  for (const [time, priority, survive] of [
+    [2, 1, true],
+    [8, 2, true],
+    [4, 4, false],
+    [13, 1, false],
+  ]) {
+    const g = duel(4),
+      [a, b] = engineWorld(g).fighters
+    run(g, 1, { lift: true })
+    run(g, time - 1)
+    a.takeHit({ dmg: 30, priority }, b, engineWorld(g))
+    assert.equal(a.actionId === 'lift', survive)
+    assert.ok(a.hp < a.maxhp)
+  }
+})
+test('every special declares values and variants share one preference rating', () => {
+  assert.equal(arts.flat().length, 64)
+  for (const x of arts.flat()) {
+    assert.ok(x.priority >= 1 && x.priority <= 4 && x.pressure > 0 && x.armor >= 0)
+    assert.ok(x.reflect >= 0 && x.reflect <= 3 && x.resistance >= 0 && x.resistance <= 3)
+  }
+  for (const [i, j] of [
+    [0, 3],
+    [0, 13],
+    [6, 12],
+    [14, 15],
+  ])
+    assert.deepEqual(models[i], models[j])
+  assert.equal(models[6].rank, 'SS')
+  assert.equal(models[19].rank, 'B')
+})
+test('follow mode reads no video and optional triple mode requires all four actions on the correct video', async () => {
+  const bvid = 'BV17x411w7KC'
+  for (let mask = 0; mask < 16; mask++) {
+    let queried = false
+    const api = {
+      getAuthorRelation: async () => ({ status: 'ok', data: { isFollowing: !!(mask & 1) } }),
+      getVideoUserActions: async () => {
+        queried = true
+        return {
+          status: 'ok',
+          items: [
+            { status: 'ok', bvid, liked: !!(mask & 2), coinCount: mask & 4 ? 1 : 0, favorited: !!(mask & 8) },
+          ],
+        }
+      },
+    }
+    assert.equal((await verify(api)) === '', !!(mask & 1))
+    assert.equal(queried, false)
+    assert.equal((await verify(api, { mode: 'triple', bvid })) === '', mask === 15)
+    assert.notEqual(await verify(api, { mode: 'triple', bvid: 'BV17x411w7KD' }), '')
+  }
+  assert.equal(await verify(undefined, { mode: 'open' }), '')
+  assert.notEqual(
+    await verify({ getAuthorRelation: async () => ({ status: 'ok', data: { isFollowing: 'false' } }) }),
+    '',
+  )
 })

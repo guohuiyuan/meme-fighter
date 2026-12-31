@@ -47,16 +47,38 @@ try {
   await page.goto('http://127.0.0.1:' + server.address().port + '/toy/meme-fighter/')
   await tap('level')
   await tap('level')
-  await tap('prev')
-  await tap('id19')
+  await tap('id3')
+  await tap('check')
+  assert.match(await page.evaluate(() => testArena.h.store.notice), /登录/)
+  await page.evaluate(() => {
+    window.follows = false
+    window.toy = { getAuthorRelation: async () => ({ status: 'ok', data: { isFollowing: window.follows } }) }
+  })
+  await tap('check')
   await snap('locked')
   assert.deepEqual(
     await page.evaluate(() => {
       const s = testArena.h.store
       return [s.first, s.locked, s.difficulty]
     }),
-    [0, 19, 4],
+    [0, 3, 4],
   )
+  assert.match(await page.evaluate(() => testArena.h.store.notice), /还需关注/)
+  await page.evaluate(() => {
+    window.follows = true
+  })
+  await tap('check')
+  await tap('next')
+  await tap('next')
+  for (const id of [12, 13]) {
+    await tap('id' + id)
+    assert.equal(await page.evaluate(() => testArena.h.store.first), id)
+  }
+  await snap('verified')
+  await tap('next')
+  await tap('id19')
+  await tap('next')
+  await tap('id0')
   await tap('start')
   await ready('pause')
   await page.waitForFunction(() => window.track?.loop && !track.paused && track.currentTime > 0.12)
@@ -88,6 +110,8 @@ try {
     await tap('home')
   }
   await page.reload()
+  await tap('id3')
+  await tap('back')
   await tap('next')
   await tap('id5')
   await snap('unlocked')
@@ -102,9 +126,36 @@ try {
   await ready('pause')
   await page.waitForFunction(() => window.track?.currentTime > 0.1)
   assert.equal(await page.evaluate(() => testArena.h.store.battle.fighters[0].id), 5)
+  await page.reload()
+  await tap('cpu')
+  await tap('id3')
+  await tap('id0')
+  await ready('check')
+  await tap('back')
+  await page.keyboard.press('z')
+  await ready('check')
+  assert.deepEqual(
+    await page.evaluate(() => {
+      const s = testArena.h.store
+      return [s.first, s.second, s.locked, !!s.battle]
+    }),
+    [0, 3, 3, false],
+  )
+  await page.evaluate(() => {
+    window.toy = { getAuthorRelation: async () => ({ status: 'ok', data: { isFollowing: true } }) }
+  })
+  await tap('check')
+  await ready('pause')
+  assert.deepEqual(
+    await page.evaluate(() => {
+      const g = testArena.h.store.battle
+      return [g.local, ...g.fighters.map((f) => f.id)]
+    }),
+    [true, 0, 3],
+  )
   assert.deepEqual(errors, [])
   console.log(
-    'Passed difficulty, lock, music playback, real loop, pause/resume, abort, settlement, reload and unlocked play.',
+    'Passed difficulty, lock, music playback, real loop, pause/resume, abort, settlement, reload, mocked Toy follow and free play.',
   )
 } finally {
   await browser.close()
