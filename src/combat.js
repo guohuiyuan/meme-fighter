@@ -82,6 +82,11 @@ export const roster = [
   },
   ...extra,
 ]
+// Independent of player, opponent and difficulty. Shield specialists trade health for mitigation.
+const vitality = [
+  1.045, 0.92, 1.015, 0.935, 1.04, 1.07, 1, 0.92, 1.03, 1.045, 1.02, 1.06, 1.03, 1.09, 1.06, 1.01, 1.07, 1.04,
+  1.08, 0.98,
+]
 export const clamp = (n, a, b) => Math.max(a, Math.min(b, n))
 
 function fighter(id, i, x, z, team = i, role = 'hero', hp = roster[id].hp) {
@@ -148,9 +153,18 @@ export function match(...args) {
   if (!g.raid) initDuel(g, roster)
   return g
 }
-export function createScenario(first = 0, second = 1, auto = false, seed = 1, raid = false, local = false) {
+export function createScenario(
+  first = 0,
+  second = 1,
+  auto = false,
+  seed = 1,
+  raid = false,
+  local = false,
+  difficulty = 2,
+) {
   const g = {
     fighters: [],
+    difficulty,
     seed,
     auto,
     raid,
@@ -196,7 +210,7 @@ export function createScenario(first = 0, second = 1, auto = false, seed = 1, ra
         auto ? [-64, 64, 77, -77][i] : 0,
         i,
         'hero',
-        Math.round(roster[id].hp * (auto ? 0.88 : 0.97)),
+        Math.round(roster[id].hp * vitality[id] * (auto ? 0.88 : 0.97)),
       ),
     )
   }

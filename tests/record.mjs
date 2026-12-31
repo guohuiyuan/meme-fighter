@@ -14,22 +14,15 @@ const rate = 24000,
   fps = 30
 const effects = {}
 for (const name of fs.readdirSync('sounds')) {
-  const raw = execFileSync('ffmpeg', [
-    '-loglevel',
-    'error',
-    '-i',
-    'sounds/' + name,
-    '-f',
-    'f32le',
-    '-ac',
-    '1',
-    '-ar',
-    String(rate),
-    'pipe:1',
-  ])
+  const raw = execFileSync(
+    'ffmpeg',
+    ['-loglevel', 'error', '-i', 'sounds/' + name, '-f', 'f32le', '-ac', '1', '-ar', String(rate), 'pipe:1'],
+    { maxBuffer: 8 * 1024 * 1024 },
+  )
   effects[name.split('.')[0]] = new Float32Array(raw.buffer, raw.byteOffset, raw.length / 4)
 }
 const mix = new Float32Array(rate * 42)
+for (let i = 0; i < mix.length; i++) mix[i] = effects.midnight[i] * 0.28
 let frame = 0
 try {
   const page = await browser.newPage({ viewport: { width: 1200, height: 540 } })
@@ -43,6 +36,7 @@ try {
       const update = window.fixedUpdate
       app.update = () => {}
       h.store.mute = true
+      h.store.points = 60
       h.store.battle = null
       h.store.first = id
       h.store.second = { 0: 1, 4: 2, 7: 6, 17: 16, 2: 4 }[id]
@@ -101,7 +95,9 @@ try {
       if (sfx.length) console.log(id, i, action, damage, sfx.join(','))
       for (const id of sfx) {
         const clip = effects[id]
-        for (let j = 0; j < clip.length; j++) mix[Math.round((rate * frame) / fps) + j] += clip[j] * 0.55
+        for (let j = 0; j < clip.length; j++)
+          mix[Math.round((rate * frame) / fps) + j] +=
+            clip[j] * (id === 'swish' ? 0.22 : id === 'impact' ? 0.83 : id === 'hit' ? 0.74 : 0.5)
       }
       frame++
     }
@@ -130,6 +126,8 @@ execFileSync('ffmpeg', [
   dir + '/mix.raw',
   '-t',
   String(frame / fps),
+  '-af',
+  'alimiter=limit=0.94:level=false:latency=true',
   '-c:v',
   'libx264',
   '-crf',

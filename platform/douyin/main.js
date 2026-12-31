@@ -1,3 +1,4 @@
+import { archive } from './archive.js'
 import { pointerToCanvasUV } from './pointer-coordinates.js'
 import { resolveSafeRegions, safeBox, isPointInteractive } from './safe-layout.js'
 import { createScene } from './scenes/feed.js'
@@ -5,6 +6,11 @@ import { createScene } from './scenes/feed.js'
 const ready = dy.deferFeedReady()
 const canvas = document.querySelector('canvas#main-canvas')
 const host = { canvas, ctx: canvas.getContext('2d'), font: 'sans-serif', store: {}, platform: 'douyin' }
+const progress = archive(host.store, {
+  loadArchive: () => dy.loadArchive(),
+  saveArchive: (text) => dy.saveArchive(text),
+})
+host.save = progress.save
 let scene,
   snapshot,
   regions,
@@ -103,6 +109,7 @@ function lifecycle(state) {
     scene?.silence?.()
     return
   }
+  progress.open()
   desired = state.scene || 'feed'
   layout()
   if (desired === 'detail')
@@ -160,6 +167,7 @@ window.addEventListener('pagehide', (e) => {
     visible = false
     cancelAnimationFrame(frameId)
     scene?.dispose?.()
+    progress.close()
     sub.unsubscribe()
     dy.offLifecycleChange(lifecycle)
   }

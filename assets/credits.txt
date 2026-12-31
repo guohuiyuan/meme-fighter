@@ -10,3 +10,4 @@ https://github.com/lmy414/ai-chan-sheets/tree/bb4b344e8f31cf577d90bde6b961225956
 https://creativecommons.org/licenses/by-nc-sa/4.0/
 角色及原始作品的权利归各自权利方所有。非商业本地演示，未经发布授权核对。
 字体为 Noto Sans SC 子集，许可见 OFL-NotoSansSC.txt。
+原创战斗曲《月夜疾斗》由 Sound 生成，150 BPM 纯器乐循环。

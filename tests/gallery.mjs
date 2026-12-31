@@ -17,6 +17,9 @@ try {
   })
   await page.goto('http://127.0.0.1:' + server.address().port + '/toy/meme-fighter/')
   await page.waitForFunction(() => window.testArena?.app.zones.length > 4)
+  await page.evaluate(() => {
+    testArena.h.store.points = 60
+  })
   const wait = async (key) =>
     page.waitForFunction((k) => testArena.app.zones.some((z) => z.key === k) && testArena.h.sync(), key, {
       timeout: 3000,

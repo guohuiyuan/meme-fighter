@@ -1,3 +1,4 @@
+import { initProgress, settle, costs } from './progress.js'
 import { groups, pageSize } from './catalog.js'
 import { resetDuel } from './duel.js'
 import { controller } from './input.js'
@@ -7,12 +8,19 @@ import { arena, screen } from './arena.js'
 import { hit } from './paint.js'
 export function select(state, key) {
   const n = Number(key.slice(2))
+  const pick = state.editEnemy && n === state.first ? state.second : n
+  if ((!state.editEnemy || n === state.first) && costs[pick] > (state.points ?? 0)) {
+    state.locked = pick
+    return
+  }
+  state.locked = null
   const [a, b] = state.editEnemy ? ['second', 'first'] : ['first', 'second']
   if (n === state[b]) state[b] = state[a]
   state[a] = n
 }
 export function play(h, images, sound) {
   const state = h.store
+  initProgress(state)
   state.page ??= 0
   state.first ??= 0
   state.second ??= 1
@@ -25,6 +33,9 @@ export function play(h, images, sound) {
     presses = [{}, {}],
     held = {},
     pause = false
+  function music() {
+    h.music?.(!!state.battle && !state.battle.end && !pause && !state.help && !state.mute && !state.musicOff)
+  }
   function cancel() {
     touches.clear()
     keys = {}
@@ -35,6 +46,11 @@ export function play(h, images, sound) {
     for (const f of state.battle?.fighters || []) f.pad = controller()
   }
   function start(auto, raid = false, local = false) {
+    if (local && costs[state.second] > state.points) {
+      state.locked = state.second
+      return
+    }
+    state.locked = null
     cancel()
     pause = false
     remain = 0
@@ -45,10 +61,24 @@ export function play(h, images, sound) {
       Math.floor(Math.random() * 2147483646) + 1,
       raid,
       local,
+      state.difficulty,
     )
+    music()
   }
   function act(key) {
-    if (key === 'sound') state.mute = !state.mute
+    state.locked = null
+    if (key === 'sound') {
+      state.mute = !state.mute
+      h.save?.('mute')
+    }
+    if (key === 'music') {
+      state.musicOff = !state.musicOff
+      h.save?.('musicOff')
+    }
+    if (key === 'level') {
+      state.difficulty = (state.difficulty % 4) + 1
+      h.save?.('difficulty')
+    }
     if (!state.mute) sound('pick')
     if (key === 'prev' || key === 'next')
       state.page = (state.page + (key === 'prev' ? -1 : 1) + groups.length) % groups.length
@@ -73,6 +103,7 @@ export function play(h, images, sound) {
       pause = false
       cancel()
     }
+    music()
   }
   function pointer(type, p, id) {
     if (type === 'pointerdown') {
@@ -103,7 +134,7 @@ export function play(h, images, sound) {
     if (down && keys[code]) return
     keys[code] = down
     if (!down) return
-    if (code === 'KeyI' || code === 'F1' || code === 'KeyV') {
+    if (code === 'KeyI' || code === 'F1' || (code === 'KeyV' && !state.battle?.local)) {
       if (!state.battle?.end && !pause) act(state.help ? 'resume' : 'help')
       return
     }
@@ -113,7 +144,15 @@ export function play(h, images, sound) {
     }
     if (code === 'Enter')
       act(state.help || pause || state.battle?.end ? 'resume' : state.battle ? 'none' : 'start')
+    if (code === 'KeyM' && !state.battle?.local) {
+      act('music')
+      return
+    }
     if (state.help || pause) return
+    if (!state.battle && code === 'KeyC') {
+      act('level')
+      return
+    }
     if (!state.battle && /^Digit[1-5]$/.test(code))
       act('id' + (state.page * pageSize + Number(code.slice(-1)) - 1))
     if (!state.battle && ['KeyQ', 'PageUp', 'KeyE', 'PageDown'].includes(code))
@@ -125,6 +164,7 @@ export function play(h, images, sound) {
     }
     if (code === 'F2' && state.battle) {
       const g = state.battle
+      g.debugUsed = true
       g.debug = !g.debug
       g.inspection = false
     }
@@ -149,6 +189,7 @@ export function play(h, images, sound) {
       KeyZ: 'attack2',
       KeyX: 'jump2',
       KeyC: 'guard2',
+      KeyV: 'dash2',
       KeyB: 'skill2',
       KeyM: 'lift2',
       Comma: 'slam2',
@@ -188,6 +229,7 @@ export function play(h, images, sound) {
             attack: keys.KeyZ,
             jump: keys.KeyX,
             guard: keys.KeyC,
+            dash: keys.KeyV,
             skill: keys.KeyB,
             lift: keys.KeyM,
             slam: keys.Comma,
@@ -203,14 +245,21 @@ export function play(h, images, sound) {
       input.pressed = presses[0]
       if (input.second) input.second.pressed = presses[1]
       step(g, 1 / 60, input)
+      if (g.fighters[0].move) g.participated = true
       presses = [{}, {}]
       remain -= 1 / 60
     }
     if (!state.mute) for (const id of new Set(g.sounds)) sound(id)
     g.sounds.length = 0
-    if (g.end) cancel()
+    if (g.end) {
+      settle(state, g)
+      if (g.reward) h.save?.('points')
+      music()
+      cancel()
+    }
   }
   function draw() {
+    music()
     h.sync?.()
     const g = state.battle
     zones =

@@ -24,7 +24,11 @@ function sprite(f) {
   if (['hurt', 'dizzy', 'grabbed', 'sleep'].includes(tag)) return 3
   if (tag === 'guard' || tag === 'guardHit') return 2
   if (tag === 'walk' || tag === 'run') return 5 + (Math.floor(f.stride) % 5)
-  if (tag === 'roll') return ft < 3 ? 15 : ft < 12 ? 9 : ft < 15 ? 15 : 1
+  if (tag === 'roll') {
+    const t = ft / f.action.frames[0].t
+    if (f.def.id === 7) return t < 0.12 ? 5 : t < 0.35 ? 6 : t < 0.78 ? 8 : 9
+    return t < 0.09 ? 15 : t < 0.22 ? 9 : t < 0.78 ? 17 : t < 0.93 ? 15 : 1
+  }
   if (tag === 'land' || tag === 'rise') return 15
   if (tag === 'jump' || tag === 'dash') return f.vy < -6 ? 15 : 17
   if (tag === 'grab') return id === 'throw' ? 16 : 11
@@ -95,7 +99,7 @@ function project(g, f) {
     streak: f.comboTimer / 60,
     best: Math.max(v.best, f.combo),
     running: f.tag === 'run',
-    roll: f.tag === 'roll' ? Math.max(0, 0.22 - frame / 75) : 0,
+    roll: f.tag === 'roll' ? (f.action.frames[0].t - f.ft) / 60 : 0,
     sleep: f.status.freeze / 60,
     shield: f.status.shield,
     flash: f.flash / 42,
@@ -144,17 +148,33 @@ function makePad(f, raw) {
               : null
         : null
   const wanted = arts[f.def.id].find((k) => tap(k.key) || k.key === chord)
-  if (wanted || (tap('dash') && !f.airborne() && f.tag !== 'lying'))
-    f.buffer = { key: wanted?.key || 'rollGround', left: 14 }
+  const rolling = f.tag === 'roll'
+  if (wanted) f.buffer = { key: wanted.key, left: 14 }
+  else if (tap('dash') && !f.airborne() && f.tag !== 'lying') {
+    f.buffer = {
+      key: 'rollGround',
+      left: rolling ? 24 : 12,
+      dir: Math.abs(raw.x) > 0.33 ? Math.sign(raw.x) : 0,
+    }
+  }
+  if (rolling && tap('jump') && !wanted) f.jumpBuffer = 9
+  if (f.jumpBuffer > 0 && !f.hitstop) {
+    f.jumpBuffer--
+    if (f.rollExit) {
+      h.J = true
+      f.jumpBuffer = 0
+    } else if (rolling) h.J = false
+  }
   if (attackTap) f.basicBuffer = 8
   f.last = raw
   if (f.hitstop > 0) return h
   const free = f.action.ctrl === 2 || f.tag === 'guard'
+  if (free && h.dash && !f.basicBuffer && !h.A && !h.J && !f.buffer) f.buffer = { key: 'rollGround', left: 1 }
   const confirmed = f.tag === 'attack' && f.confirmed && f.fi === 2
   if (f.buffer && !f.ko) {
     const b = f.buffer
     if ((free || (confirmed && b.key !== 'rollGround')) && !f.grabbing && !f.airborne() && !f.status.freeze) {
-      if (b.key === 'rollGround' && raw.x) f.facing = Math.sign(raw.x)
+      if (b.key === 'rollGround') f.facing = (Math.abs(raw.x) > 0.33 ? Math.sign(raw.x) : b.dir) || f.facing
       if (f.requestAction(b.key)) {
         f.pad.consume()
         f.basicBuffer = 0
@@ -189,6 +209,7 @@ export function resetDuel(g) {
     f.buffer = null
     f.basicBuffer = 0
     f.last = null
+    f.jumpBuffer = 0
   }
 }
 export function engineWorld(g) {
@@ -289,7 +310,7 @@ export function initDuel(g, roster) {
     f.x = v.x / X
     f.z = v.z / Z + 50
     f.facing = v.dir
-    if (!human) f.ai = new H.AI(f, 2)
+    if (!human) f.ai = new H.AI(f, g.difficulty)
     const take = f.takeHit
     f.takeHit = function (h, src, w) {
       const prev = this.hp,
@@ -415,7 +436,7 @@ export function runDuel(g, dt, a) {
     g.cam += ((near + far) * 0.5 - g.cam) * 0.09
   } else {
     const [a, b] = g.fighters
-    g.view += (Math.max(744, Math.min(988, Math.abs(a.x - b.x) + 372)) - g.view) * 0.08
+    g.view += (Math.max(728, Math.min(1150, Math.abs(a.x - b.x) + 330)) - g.view) * 0.08
     g.cam += ((a.x + b.x) * 0.5 - g.cam) * 0.1
   }
 }

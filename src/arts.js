@@ -44,6 +44,10 @@ export const arts = [
     })),
   ),
 ]
+// Multipliers on outgoing attacks, in roster order. Applied before combo scaling.
+const forceScale = [
+  1, 1, 1.03, 1, 1, 1.09, 1, 0.95, 1.06, 1.02, 1.05, 1.14, 1.07, 1.17, 1.11, 1, 1.09, 1.08, 1.1, 1,
+]
 export function register(H, id, r, health, emit) {
   const runSpeed = r.speed / 37
   const def = {
@@ -52,6 +56,7 @@ export function register(H, id, r, health, emit) {
     reach: arts[id][0].range ?? [150, 76, 305, 255, 93][id],
     style: id === 4 ? 'heavy' : 'punch',
     hp: health,
+    force: forceScale[id],
     mp: mana[id],
     sp: 300,
 

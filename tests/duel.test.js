@@ -1,3 +1,4 @@
+import { initProgress, settle, snapshot, restore } from '../src/progress.js'
 import test from 'node:test'
 import assert from 'node:assert/strict'
 import { match, step } from '../src/combat.js'
@@ -435,11 +436,193 @@ test('the drawing of the extended fist freezes exactly on contact, then recovers
   assert.equal(p.sprite, 1)
 })
 test('opponent can be selected across pages without duplicate slots', () => {
-  const s = { first: 0, second: 1, editEnemy: true }
+  const s = { first: 0, second: 1, editEnemy: true, points: 60 }
   select(s, 'id19')
   assert.equal(s.second, 19)
   s.editEnemy = false
   select(s, 'id19')
   assert.equal(s.first, 19)
   assert.equal(s.second, 0)
+})
+test('hold to weave for ten seconds with punishable recovery between rolls', () => {
+  const g = duel(),
+    [f, b] = engineWorld(g).fighters
+  b.z = 95
+  let starts = 0,
+    open = 0
+  for (let t = 0; t < 600; t++) {
+    run(g, 1, { dash: true, x: Math.floor(t / 48) % 2 ? -1 : 1 })
+    if (f.tag === 'roll' && f.ft === 1) starts++
+    if (f.canBeHit()) open++
+    assert.ok(f.sp >= 0 && f.sp <= 300)
+  }
+  assert.equal(starts, 25)
+  assert.ok(open >= 100 && open < 220)
+  run(g, 4)
+  assert.equal(f.tag, 'stand')
+})
+test('steer in depth mid-roll, reverse only on the next roll, release to face the opponent', () => {
+  const g = duel(),
+    [f] = near(g)
+  run(g, 8, { dash: true, x: 1, z: -1 })
+  const x = f.x,
+    z = f.z
+  assert.ok(z < 45)
+  run(g, 12, { dash: true, x: -1, z: 1 })
+  assert.ok(f.z > z && f.x > x && f.facing === 1)
+  run(g, 5, { dash: true, x: -1 })
+  assert.equal(f.facing, -1)
+  assert.ok(f.vx < 0)
+  run(g, 27)
+  assert.equal(f.tag, 'stand')
+  assert.equal(f.facing, 1)
+})
+test('an exhausted roll still moves but a counter catches its tail', () => {
+  const g = duel(),
+    w = engineWorld(g),
+    [a, b] = near(g)
+  a.sp = 0
+  const start = a.x
+  run(g, 4, { dash: true })
+  assert.equal(a.takeHit({ dmg: 11 }, b, w), false)
+  run(g, 10)
+  assert.ok(a.x > start + 52 && a.canBeHit())
+  assert.equal(a.takeHit({ dmg: 11 }, b, w), true)
+  assert.equal(a.tag, 'hurt')
+})
+test('direction double taps escape a knockdown on either axis', () => {
+  for (const [key, sign] of [
+    ['z', 1],
+    ['z', -1],
+    ['x', 1],
+    ['x', -1],
+  ]) {
+    const g = duel(),
+      [f] = engineWorld(g).fighters
+    f.setAction('lying')
+    const pos = f[key]
+    run(g, 2, { [key]: sign })
+    run(g, 1)
+    run(g, 5, { [key]: sign })
+    assert.equal(f.actionId, key === 'x' ? 'rollGround' : 'rollSide')
+    assert.ok((f[key] - pos) * sign > 0)
+  }
+})
+test('running guard chains, then exits to a sprint when guard is released', () => {
+  const g = duel(),
+    [f] = engineWorld(g).fighters
+  run(g, 2, { x: 1 })
+  run(g, 1)
+  run(g, 3, { x: 1 })
+  run(g, 28, { x: 1, guard: true })
+  assert.equal(f.actionId, 'rollGround')
+  assert.equal(f.ft, 4)
+  run(g, 21, { x: 1 })
+  assert.equal(f.tag, 'run')
+})
+test('buffer the end of a roll into a jump, strike, skill or second roll', () => {
+  for (const [key, action] of [
+    ['jump', 'jump'],
+    ['attack', 'attack1'],
+    ['skill', 'skill'],
+    ['dash', 'rollGround'],
+  ]) {
+    const g = duel(),
+      [f] = engineWorld(g).fighters
+    run(g, 1, { dash: true })
+    run(g, 18)
+    run(g, 1, { [key]: true })
+    run(g, 5)
+    assert.equal(f.actionId, action)
+  }
+})
+test('wall releases turn a held roll back into the arena for both players', () => {
+  const g = duel(),
+    w = engineWorld(g),
+    [a, b] = w.fighters
+  a.x = 28
+  b.x = w.width - 28
+  run(g, 26, { dash: true, x: -1, second: { dash: true, x: 1 } })
+  assert.ok(a.vx > 0 && b.vx < 0)
+  assert.ok(a.x > 25 && b.x < w.width - 25)
+})
+test('holding dodge resumes after an interruption, never during hitstop or hurt', () => {
+  const g = duel(),
+    w = engineWorld(g),
+    [a, b] = near(g)
+  run(g, 20, { dash: true })
+  assert.ok(a.takeHit({ dmg: 5 }, b, w))
+  run(g, 12, { dash: true })
+  assert.equal(a.tag, 'hurt')
+  run(g, 12, { dash: true })
+  assert.equal(a.actionId, 'rollGround')
+  run(g, 28)
+  assert.equal(a.tag, 'stand')
+})
+test('only completed active human CPU matches count, once each', () => {
+  const s = {}
+  initProgress(s)
+  const match = { end: true, difficulty: 4, winner: 0, participated: true }
+  for (const omit of [
+    { end: false },
+    { debugUsed: true },
+    { local: true },
+    { auto: true },
+    { raid: true },
+    { participated: false },
+  ])
+    settle(s, { ...match, ...omit })
+  assert.equal(s.points, 0)
+  settle(s, match)
+  settle(s, match)
+  assert.equal(s.points, 6)
+  assert.deepEqual(match.reward.unlocked, [5, 6, 7])
+  for (const difficulty of [1, 2, 3, 4]) settle(s, { end: true, participated: true, winner: 0, difficulty })
+  assert.equal(s.points, 21)
+  settle(s, { end: true, participated: true, winner: 1, difficulty: 4 })
+  assert.equal(s.points, 22)
+})
+test('locked character may be challenged without a roster swap bypass', () => {
+  const s = { first: 1, second: 0, points: 59, editEnemy: true }
+  select(s, 'id19')
+  select(s, 'id1')
+  assert.deepEqual([s.first, s.second], [1, 19])
+  s.editEnemy = false
+  select(s, 'id19')
+  assert.equal(s.first, 1)
+  s.points = 60
+  select(s, 'id19')
+  assert.deepEqual([s.first, s.second], [19, 1])
+})
+test('saved data is validated atomically and late loads preserve new play', () => {
+  const s = { points: 3, difficulty: 4 }
+  initProgress(s)
+  for (const bad of [
+    '{',
+    'null',
+    snapshot({ ...s, points: -1 }),
+    snapshot({ ...s, difficulty: 0 }),
+    snapshot({ ...s, mute: 1 }),
+  ])
+    assert.throws(() => restore(s, bad))
+  assert.equal(s.points, 3)
+  restore(s, snapshot({ ...s, points: 11, difficulty: 1, mute: true }), new Set(['difficulty']))
+  assert.deepEqual([s.points, s.difficulty, s.mute], [14, 4, true])
+})
+test('difficulty changes tactics without altering fighter resources or damage', () => {
+  const stats = []
+  for (const difficulty of [1, 2, 3, 4]) {
+    const g = match(0, 19, false, 72, false, false, difficulty)
+    const [a, b] = near(g)
+    assert.equal(b.ai.level, difficulty)
+    a.takeHit({ dmg: 30 }, b, engineWorld(g))
+    stats.push([b.hp, b.mp, b.sp, a.hp])
+  }
+  assert.ok(stats.every((r) => r.join() === stats[0].join()))
+  const g = match(0, 1, false, 15, false, false, 4)
+  const [a, b] = near(g)
+  a.setAction('attack1', { frame: 1 })
+  assert.ok(b.ai.read().G)
+  a.fi = 2
+  assert.ok(b.ai.read().A)
 })

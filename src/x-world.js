@@ -48,7 +48,7 @@ function basics(def) {
     guard: body('guard', 'guard', 90, 'guard'),
     guardHit: body('guardHit', 'guard', 7, 'guard'),
     rollSide: body('roll', 'crouch', 14),
-    rollGround: body('roll', 'crouch', 16),
+    rollGround: body('roll', 'crouch', 24),
     land: body('land', 'land', 3),
     hurt1: body('hurt', 'hurtHi', 11),
     hurt2: body('hurt', 'hurtHi', 15),
@@ -90,6 +90,9 @@ class Pad {
     this.held = h
     this.x = +!!h.right - +!!h.left
     this.z = +!!h.down - +!!h.up
+    const vertical = this.pressed.up || this.pressed.down
+    this.sideTap = vertical && this.frame - this.taps['z' + this.z] <= 13
+    if (vertical) this.taps['z' + this.z] = this.frame
     const turn = this.pressed.left || this.pressed.right
     this.sprint = turn && this.frame - this.taps[this.x] <= 13
     if (turn) this.taps[this.x] = this.frame
@@ -206,6 +209,24 @@ export function createBattle({ VFX, SFX, Keyboard }, seed) {
     }
     setAction(key, { frame = 0 } = {}) {
       if (this.grabbing && key !== 'throw' && key !== 'grabbing') this.drop()
+      this.rollExit = this.tag === 'roll' && key === 'stand'
+      if (this.rollExit) {
+        this.ready = 36
+        this.vx = 0
+        if (!this.pad.x && !this.pad.held.dash) {
+          let opponent,
+            distance = Infinity
+          for (const v of H.world.fighters) {
+            if (v.team === this.team || v.ko) continue
+            const d = Math.abs(this.x - v.x) + Math.abs(this.z - v.z) * 2
+            if (d < distance) {
+              distance = d
+              opponent = v
+            }
+          }
+          if (opponent) this.facing = Math.sign(opponent.x - this.x) || this.facing
+        }
+      }
       this.actionId = key
       this.action = this.actions[key]
       if (
@@ -227,9 +248,18 @@ export function createBattle({ VFX, SFX, Keyboard }, seed) {
         this.invul = 33
         this.fall = this.dizzy = 0
       }
-      if (key === 'rollGround') {
-        this.invul = 14
-        this.vx = this.facing * 6.5
+      if (this.tag === 'roll') {
+        // A tired fighter may still escape, but exposes their recovery earlier.
+        const side = key === 'rollSide'
+        const cost = side ? 20 : 36
+        const tired = this.sp < cost
+        this.sp = Math.max(0, this.sp - cost)
+        this.rest = 0
+        this.invul = side ? (tired ? 9 : 13) : tired ? 12 : 19
+        this.vx = this.vz = 0
+        this.rollZ = side ? this.pad.z : 0
+        this.pad.consume()
+        VFX.burst('dust', this.x, 0, this.z)
         SFX.play('roll')
       }
       if (key === 'throw' && this.grabbing) {
@@ -241,7 +271,9 @@ export function createBattle({ VFX, SFX, Keyboard }, seed) {
     requestAction(key) {
       const a = this.actions[key]
       if (!a || this.ko || this.mp < (a.mp || 0) || (a.needGround && this.airborne())) return false
-      if (key === 'rollGround' && !this.spend(20)) return false
+      if (a.tag === 'roll' && (this.airborne() || this.tag === 'roll')) return false
+      if (key === 'rollGround' && this.x <= 25) this.facing = 1
+      if (key === 'rollGround' && this.x >= H.world.width - 25) this.facing = -1
       this.mp -= a.mp || 0
       this.setAction(key)
       return true
@@ -264,7 +296,7 @@ export function createBattle({ VFX, SFX, Keyboard }, seed) {
       const block = guard && h.brk !== 4 && this.spend(18 + (h.brk || 0) * 18)
       // Sustained strings scale per victim, never across a crowd or a new exchange.
       const scale = 1 - Math.min(0.48, Math.max(0, (this.string || 0) - 2) * 0.18)
-      const raw = Math.round((h.dmg || 0) * scale),
+      const raw = Math.round((h.dmg || 0) * (src.def?.force ?? 1) * scale),
         absorb = block ? 0 : Math.min(raw, this.status.shield)
       this.status.shield -= absorb
       const damage = block ? Math.ceil(raw * 0.09) : raw - absorb
@@ -342,14 +374,13 @@ export function createBattle({ VFX, SFX, Keyboard }, seed) {
         this.fall = 0
         return
       }
-      if (this.tag === 'lying' && z && (h.G || h.dash) && this.spend(20)) {
-        this.setAction('rollSide')
-        this.invul = 22
+      if (
+        this.tag === 'lying' &&
+        (p.sprint || p.sideTap || ((x || z) && (h.G || h.dash)) || p.pressed.dash)
+      ) {
         this.fall = this.dizzy = 0
-        this.vx = x * this.def.runSpeed * 0.75
-        this.sideStep = z * this.def.zSpeed * (x ? 1 : 1.4)
-        VFX.burst('dust', this.x, 0, this.z)
-        SFX.play('roll')
+        if (x) this.facing = x
+        this.requestAction(z && !p.sprint ? 'rollSide' : 'rollGround')
         return
       }
       if (this.tag === 'lying' && p.pressed.J && this.spend(18)) {
@@ -392,9 +423,13 @@ export function createBattle({ VFX, SFX, Keyboard }, seed) {
         this.requestAction(command.id)
         return
       }
-      const running = (this.tag === 'run' && x === this.facing) || p.sprint
+      const running = (this.tag === 'run' && x === this.facing) || p.sprint || (this.rollExit && x)
+      if (this.rollExit && x) this.facing = x
       if (h.G) {
-        if (running && p.pressed.G && this.requestAction('rollGround')) return
+        if (running && (p.pressed.G || this.rollExit)) {
+          if (x) this.facing = x
+          if (this.requestAction('rollGround')) return
+        }
         if (this.tag !== 'guard') this.setAction('guard')
         this.vx = 0
         return
@@ -449,6 +484,20 @@ export function createBattle({ VFX, SFX, Keyboard }, seed) {
       this.stride = (this.stride + Math.hypot(this.vx, z * this.def.zSpeed) / 16) % 5
       this.z = clamp(this.z + z * this.def.zSpeed, 4, 96)
     }
+    advanceRoll() {
+      const side = this.actionId === 'rollSide'
+      const end = this.action.frames[0].t
+      const remaining = end - this.ft
+      // A forward roll commits to a heading. Depth can be steered on every tick.
+      const x = side ? this.pad.x : this.facing
+      const z = side ? this.rollZ : this.pad.z
+      const diagonal = x && z ? 0.7 : 1
+      const drive = Math.min(1, (this.ft + 2) / 3, remaining / 5)
+      this.vx = x * this.def.runSpeed * drive * diagonal
+      const depth = side ? this.def.zSpeed * 1.5 : this.def.walkSpeed * 0.5
+      this.z = clamp(this.z + z * depth * drive * diagonal, 4, 96)
+      if (this.ft % 6 === 4 && remaining > 4) VFX.burst('dust', this.x - x * 9, 0, this.z)
+    }
     update(pulse) {
       if (this.ko) this.koTimer++
       if (this.hitstop > 0) {
@@ -472,6 +521,7 @@ export function createBattle({ VFX, SFX, Keyboard }, seed) {
       }
       this.mp = Math.min(this.maxmp, this.mp + this.mpRegen)
       this.input()
+      this.rollExit = false
       const a = this.action,
         k = a.frames[this.fi]
       if (this.enter) {
@@ -487,7 +537,7 @@ export function createBattle({ VFX, SFX, Keyboard }, seed) {
         this.z = this.grabbedBy.z
         return
       }
-      if (this.actionId === 'rollSide') this.z = clamp(this.z + this.sideStep, 4, 96)
+      if (this.tag === 'roll') this.advanceRoll()
       const end = H.world.width - 25
       const x = this.x + this.vx
       this.x = clamp(x, 25, end)
@@ -520,10 +570,13 @@ export function createBattle({ VFX, SFX, Keyboard }, seed) {
             }
             this.setAction(this.ko ? 'ko' : 'lying')
             this.fall = 0
-          } else if (!(this.pad.held.G && this.requestAction('rollGround'))) this.setAction('land')
+          } else if (this.pad.held.G) {
+            if (this.pad.x) this.facing = this.pad.x
+            this.requestAction('rollGround')
+          } else this.setAction('land')
           return
         }
-      } else if (this.action.ctrl !== 2) this.vx *= this.tag === 'roll' ? 0.97 : 0.79
+      } else if (this.action.ctrl !== 2 && this.tag !== 'roll') this.vx *= 0.79
       if (this.action !== a || this.enter) return
       if (++this.ft >= k.t) {
         this.ft = 0
@@ -533,12 +586,50 @@ export function createBattle({ VFX, SFX, Keyboard }, seed) {
     }
   }
   class AI {
-    constructor(f) {
+    constructor(f, level = 2) {
+      this.level = level
       this.f = f
       this.wait = 24 + Math.floor(random() * 13)
       this.guard = 0
     }
+    // Decisions use current visible actions and projectile positions only.
+    defend(t, x, d, z) {
+      const f = this.f,
+        master = this.level === 4
+      if (this.guard > 0 || f.sp < 24) return false
+      const shot = H.world.projs.some(
+        (p) =>
+          !p.dead &&
+          p.team !== f.team &&
+          Math.abs(p.z - f.z) < 14 &&
+          (f.x - p.x) * p.vx > 0 &&
+          Math.abs(p.x - f.x) < Math.abs(p.vx) * 6 + 22,
+      )
+      const swing =
+        Math.abs(z) < 15 && d < 83 && (t.tag === 'attack' || t.tag === 'airAtk') && t.fi === 0 && t.ft >= 1
+      const cast =
+        t.tag === 'special' &&
+        t.fi === 0 &&
+        t.ft >= 3 &&
+        d < (t.action.range || t.def.reach || 116) + 24 &&
+        Math.abs(z) < 28
+      if (!(shot || swing || cast) || random() > (master ? 0.96 : 0.16)) return false
+      f.facing = x || f.facing
+      this.wait = 0
+      if (
+        cast &&
+        (t.actionId === 'ult' || t.action.effect === 'break') &&
+        f.sp >= 36 &&
+        f.requestAction('rollGround')
+      )
+        return true
+      this.guard = shot ? 8 : cast ? 12 : master ? 3 : 6
+      return true
+    }
     read() {
+      const easy = this.level === 1,
+        strong = this.level >= 3,
+        master = this.level === 4
       const f = this.f,
         dist = (v) => Math.abs(v.x - f.x) + Math.abs(v.z - f.z) * 3
       const t = (this.target = H.world.fighters
@@ -551,20 +642,66 @@ export function createBattle({ VFX, SFX, Keyboard }, seed) {
         x = Math.sign(t.x - f.x)
       const h = { right: x > 0, left: x < 0, up: z < -6, down: z > 6 }
       if (f.grabbing) return { ...h, A: true }
-      if (f.tag === 'lying' && f.ft === 9 && d < 98 && random() < 0.55)
+      if (f.tag === 'lying' && f.ft === 9 && d < 98 && random() < (easy ? 0.1 : strong ? 0.9 : 0.55))
         return { G: true, down: f.z < 50, up: f.z >= 50 }
       if (f.action.ctrl === 1) return { A: d < 72 && f.vy < 0 && f.y < 68 }
       if (f.tag === 'hurt' || f.tag === 'dizzy' || f.tag === 'rise') this.wait = 0
-      if (f.tag === 'fall') return { J: random() < 0.035 }
+      if (f.tag === 'fall') return { J: random() < (strong ? 0.18 : easy ? 0 : 0.035) }
       if (f.action.cancelTo) {
-        if (f.confirmed && f.fi === 2 && f.ft === 2 && f.mp >= f.actions.skill.mp && random() < 0.27) {
-          f.requestAction('skill')
+        if (
+          f.confirmed &&
+          f.fi === 2 &&
+          f.ft === 2 &&
+          f.mp >= f.actions.skill.mp &&
+          random() < (strong ? 0.57 : easy ? 0 : 0.27)
+        ) {
+          const finisher = f.actions.slam
+          f.requestAction(master && finisher && f.mp >= finisher.mp && d < 82 ? 'slam' : 'skill')
           return {}
         }
-        return { A: f.fi === 2 && random() < 0.77 }
+        return { A: f.fi === 2 && random() < (strong ? 1 : easy ? 0.09 : 0.77) }
       }
       if (f.action.ctrl !== 2 && f.tag !== 'guard') return {}
-      if (H.world.time > 90) {
+      if (strong) {
+        if (master && d < 75 && Math.abs(z) < 14 && t.tag === 'attack' && t.fi === 1 && f.sp > 24) {
+          f.facing = x || f.facing
+          this.wait = 0
+          return { G: true }
+        }
+        if (this.defend(t, x, d, z)) return f.tag === 'roll' ? {} : { G: true }
+        if (t.tag === 'roll' && t.invul > 4) return Math.abs(z) > 10 ? { up: z < 0, down: z > 0 } : {}
+        if (
+          master &&
+          d < 66 &&
+          Math.abs(z) < 13 &&
+          (t.tag === 'walk' || t.tag === 'run' || t.tag === 'stand') &&
+          t.canBeHit()
+        ) {
+          this.wait = 0
+          return { ...h, A: true }
+        }
+        if (
+          Math.abs(z) < 13 &&
+          d < 68 &&
+          t.canBeHit() &&
+          (t.tag === 'hurt' || t.tag === 'sleep' || (t.fi === 2 && t.tag === 'attack') || t.tag === 'roll')
+        ) {
+          f.facing = x || f.facing
+          return { ...h, A: true }
+        }
+      }
+      if (
+        master &&
+        t.tag === 'guardHit' &&
+        d < 78 &&
+        f.mp >= f.actions.skill.mp &&
+        f.actions.skill.effect === 'thrust'
+      ) {
+        f.facing = x || f.facing
+        f.requestAction('skill')
+        return {}
+      }
+      if (!easy && H.world.time > 90) {
         // Turn and punish a long recovery. Advance off-axis to get around repeated jabs.
         if (
           d < 78 &&
@@ -588,13 +725,13 @@ export function createBattle({ VFX, SFX, Keyboard }, seed) {
           this.side = f.z < 50 ? 1 : -1
           return {}
         }
-        if (d > 105 && d < 180 && Math.abs(z) < 10 && f.sp > 54 && random() < 0.022) {
+        if (!master && d > 105 && d < 180 && Math.abs(z) < 10 && f.sp > 54 && random() < 0.022) {
           f.facing = x
           return { ...h, J: true }
         }
       }
       if (this.wait-- > 0) {
-        if (d < 76 && t.tag === 'attack' && t.fi === 0 && random() < 0.1) {
+        if (!easy && d < 76 && t.tag === 'attack' && t.fi === 0 && random() < 0.1) {
           this.guard = 9
           return { G: true }
         }
@@ -602,11 +739,11 @@ export function createBattle({ VFX, SFX, Keyboard }, seed) {
       }
       f.facing = x || f.facing
       if (t.tag === 'dizzy' && d < 65) return h
-      if (H.world.time > 85 && d < 86 && t.tag === 'attack' && random() < 0.27) {
+      if (!easy && !master && H.world.time > 85 && d < 86 && t.tag === 'attack' && random() < 0.27) {
         this.guard = 10
         return { G: true }
       }
-      if (H.world.time > 70 && d < 88 && random() < 0.09) {
+      if (!master && !easy && H.world.time > 70 && d < 88 && random() < 0.09) {
         f.requestAction('rollGround')
         this.wait = 17
         return {}
@@ -623,14 +760,24 @@ export function createBattle({ VFX, SFX, Keyboard }, seed) {
                 ? d < 112
                 : d < (a.range || f.def.reach)),
       )
-      if (H.world.time > 80 && opts.length && Math.abs(z) < 15 && random() < 0.26) {
-        const [key] = opts[Math.floor(random() * opts.length)]
+      if (
+        H.world.time > 80 &&
+        opts.length &&
+        Math.abs(z) < 15 &&
+        random() < (easy ? 0.09 : master ? 0.87 : strong ? 0.39 : 0.26)
+      ) {
+        const favorite =
+          strong &&
+          opts.find(([k, a]) =>
+            t.tag === 'guard' ? a.effect === 'break' : k === 'ult' && (d > 74 || t.hp < 165),
+          )
+        const [key] = favorite || opts[Math.floor(random() * opts.length)]
         f.requestAction(key)
-        this.wait = 35 + Math.floor(random() * 18)
+        this.wait = strong ? (master ? 3 : 26) : (easy ? 51 : 35) + Math.floor(random() * 18)
         return {}
       }
       if (d < 59 && Math.abs(z) < 12) {
-        this.wait = 12 + Math.floor(random() * 14)
+        this.wait = strong ? 4 : (easy ? 26 : 12) + Math.floor(random() * 14)
         return { ...h, A: true }
       }
       return h

@@ -22,12 +22,41 @@ export function createScene(h) {
     voices[id].stop()
     voices[id].play()
   }
+  let track,
+    playing = false,
+    interrupted = false
+  h.music = (on) => {
+    const want = on && !interrupted
+    if (want === playing) return
+    playing = want
+    if (!want) return track?.pause()
+    if (!track) {
+      track = dy.createInnerAudioContext()
+      track.src = 'detail/assets/midnight.mp3'
+      track.loop = true
+      track.volume = 0.28
+    }
+    track.play()
+  }
+  const suspend = () => {
+    interrupted = true
+    app.silence()
+  }
+  const resume = () => {
+    interrupted = false
+  }
   const app = play(h, images, sound)
+  dy.onAudioInterruptionBegin?.(suspend)
+  dy.onAudioInterruptionEnd?.(resume)
   app.silence = () => {
+    h.music(false)
     for (const v of Object.values(voices)) v.stop()
   }
   app.dispose = () => {
     app.cancel()
+    dy.offAudioInterruptionBegin?.(suspend)
+    dy.offAudioInterruptionEnd?.(resume)
+    track?.destroy()
     for (const v of Object.values(voices)) v.destroy()
     scope.dispose()
   }

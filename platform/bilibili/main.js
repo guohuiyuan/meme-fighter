@@ -1,3 +1,4 @@
+import { initProgress, restore, snapshot } from '../../src/progress.js'
 import { loadout } from '../../src/loadout.js'
 import { play } from '../../src/play.js'
 const images = [],
@@ -30,6 +31,36 @@ class Fighter extends Phaser.Scene {
     canvas.setAttribute('aria-label', '万梗大乱斗')
     document.fonts.load('900 40px Arena')
     const h = { canvas, ctx: this.game.context, font: 'Arena, sans-serif', store: state, platform: 'toy' }
+    initProgress(state)
+    const key = 'meme-fighter.progress.v1'
+    try {
+      const saved = localStorage.getItem(key)
+      if (saved) restore(state, saved)
+      h.save = () => {
+        try {
+          localStorage.setItem(key, snapshot(state))
+        } catch {
+          state.saveFailed = true
+        }
+      }
+    } catch {
+      state.saveFailed = true
+    }
+    let track,
+      playing = false,
+      focused = true
+    h.music = (on) => {
+      const want = on && focused && !document.hidden
+      if (want === playing) return
+      playing = want
+      if (!want) return track?.pause()
+      if (!track) {
+        track = new Audio('./' + res['midnight.mp3'])
+        track.loop = true
+        track.volume = 0.28
+      }
+      track.play().catch(() => {})
+    }
     h.sync = loadout(state, images, get, (name) => cache.delete(name))
     const app = (this.app = play(h, images, sound))
     const layout = () => {
@@ -69,9 +100,17 @@ class Fighter extends Phaser.Scene {
         )
       })
     const stop = () => {
+      focused = false
+      h.music(false)
       app.cancel()
       for (const v of Object.values(voices)) v.pause()
     }
+    this.game.events.on('focus', () => {
+      focused = true
+    })
+    this.game.events.on('visible', () => {
+      focused = true
+    })
     this.game.events.on('blur', stop)
     this.game.events.on('hidden', stop)
     window.addEventListener('keydown', (e) => {

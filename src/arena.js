@@ -1,3 +1,5 @@
+import { audioButtons } from './menu.js'
+import { levels, costs } from './progress.js'
 import { frames } from './atlas.js'
 import { stage } from './stage.js'
 import { arts, mana } from './arts.js'
@@ -375,7 +377,7 @@ function controls(p, b, wide, f, stick, held) {
     ['jump', 0, 63, 53, '跳', '#38478bcc', 'jump'],
     ['guard', 0, -63, 53, '防', '#238764ce', 'guard'],
     ['skill', -225, 3, 52, '技能', '#147fcddf', 'bolt'],
-    ['dash', -170, 104, 45, '闪', '#622d8acc', 'dash'],
+    ['dash', -170, 104, 45, f.roll ? '连滚' : '闪', '#622d8acc', 'dash'],
     ['ult', -159, -113, 51, '必杀', '#d88a0bee', 'bolt'],
   ]
   const book = f.boxes ? arts[f.id] : []
@@ -395,7 +397,7 @@ function controls(p, b, wide, f, stick, held) {
         : ''
       : key === 'skill' && f.energy < 20
         ? 'MP'
-        : (key === 'dash' && (f.boxes ? f.sp < 20 : f.stamina < 21)) ||
+        : (key === 'dash' && (f.boxes ? f.y > 0 && f.sp < 8 : f.stamina < 21)) ||
             (key === 'jump' && (f.boxes ? f.sp < 8 : f.stamina < 14)) ||
             (key === 'guard' && !f.boxes && f.stamina < 6)
           ? 'SP'
@@ -437,8 +439,8 @@ export function arena(h, g, images, t, stick, held) {
   const view = g.raid ? (wide ? Math.min(1530, (1140 * w) / 1280 + 116) : 784) : g.view
   const base = wide ? Math.min(1.1, bh / 682) : Math.min(1.14, bh / 1040)
   const mid = b.top + bh * (wide ? (duel ? 0.63 : 0.595) : 0.532)
-  const floor = (z) => mid + z * (wide ? bh * 0.00103 : Math.min(1.16, bh * 0.00103))
-  const ceiling = Math.min(...g.fighters.map((f) => (floor(f.z) - b.top - 81) / (190 + f.y)))
+  const pitch = wide ? 0.56 : 0.96
+  const ceiling = Math.min(...g.fighters.map((f) => (mid - b.top - 86) / (190 + f.y - pitch * f.z)))
   const positions = g.fighters.map((f) => f.x)
   const lo = Math.min(...positions),
     hi = Math.max(...positions)
@@ -463,6 +465,8 @@ export function arena(h, g, images, t, stick, held) {
         )
       : clamp(g.cam, hi - half + 87, lo + half - 87)
   const X = (x) => cx + (x - cam) * px
+  const depth = px * pitch
+  const floor = (z) => mid + z * depth
   const lift = duel ? zoom : wide ? zoom * 0.82 : zoom
   c.save()
   if (g.shake) {
@@ -474,7 +478,7 @@ export function arena(h, g, images, t, stick, held) {
     c.scale(1 + g.punch * 0.058, 1 + g.punch * 0.058)
     c.translate(-cx, -mid)
   }
-  stage(p, h.w, h.h, mid, cam, g.elapsed)
+  stage(p, h.w, h.h, { cx, mid, cam, px, depth, width: g.width }, g.elapsed)
   if (g.punch) p.rect(-30, -30, h.w + 60, h.h + 60, 'rgba(26,12,54,' + g.punch * 0.28 + ')')
   const actors = g.fighters.filter((f) => f.hp || f.down < 1.05).sort((a, b) => a.z - b.z)
   const hero = g.fighters[0]
@@ -690,7 +694,7 @@ function moveList(p, h, state, images) {
   if (h.platform === 'toy')
     notes.push(
       'WASD 移动   J 攻   K 跳   L 防   O 技能   H 必杀   I 出招表',
-      '选角按 Z 双人   方向键移动   Z X C 攻跳防   B 技能   N 必杀',
+      '选角按 Z 双人   方向键移动   Z X C 攻跳防   V 翻滚   B 技能   N 必杀',
     )
   notes.forEach((s, i) =>
     txt(
@@ -755,11 +759,21 @@ export function screen(h, state, images) {
         '最高连击  ' + (stats?.best || 0) + '     累计伤害  ' + (stats?.damage || 0),
         g.auto
           ? '击倒  ' + (win?.kills || 0) + ' 人   ·   同分比较伤害'
-          : '剩余时间  ' + Math.ceil(g.time) + ' 秒',
+          : g.reward
+            ? '电脑 ' +
+              levels[g.difficulty] +
+              '    积分 +' +
+              g.reward.points +
+              '    共 ' +
+              state.points +
+              ' 分'
+            : !g.local && !g.raid && !g.debugUsed && !g.participated
+              ? '本局未出招，无积分'
+              : '剩余时间  ' + Math.ceil(g.time) + ' 秒',
       ]
     : [
-        '双推奔跑    跑中按防翻滚    空中再跳冲刺',
-        '击飞后按跳受身    倒地按上下加防侧滚',
+        '按住闪连滚    上下换线    左右控制下一滚',
+        '双推奔跑    倒地双推翻滚    击飞按跳受身',
         '普攻击中接技能    抓住后按方向加攻投掷',
       ]
   rows.forEach((text, i) =>
@@ -776,13 +790,35 @@ export function screen(h, state, images) {
       w * 0.95,
     ),
   )
+  if (g?.reward) {
+    const reward = g.reward.unlocked
+    const next = costs.findIndex((v) => v > state.points)
+    const note = reward.length
+      ? '新解锁  ' + reward.map((i) => roster[i].name).join(' / ')
+      : next < 0
+        ? '全员解锁'
+        : '再得 ' + (costs[next] - state.points) + ' 分解锁 ' + roster[next].name
+    txt(
+      (state.saveFailed ? '进度暂存  ' : '') + note,
+      cx,
+      b.top + H * 0.658,
+      Math.min(32, H * 0.05),
+      gold,
+      0,
+      0.04,
+      ink,
+      'center',
+      w * 0.93,
+    )
+  }
   const width = Math.min(660, w - 19),
     cy = b.top + H * 0.82
   const z = [region('resume', cx - width * 0.235, cy, width * 0.49, 106)]
   button(p, z[0], result ? '再来一局' : '继续', gold, 'play')
   if (!help) {
+    audioButtons(p, b, state, z)
     z.push(region('home', cx + width * 0.27, cy, width * 0.43, 106))
-    button(p, z[1], '换人', '#7350e9', 'back')
+    button(p, z.at(-1), '换人', '#7350e9', 'back')
   }
   return z
 }

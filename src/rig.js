@@ -61,8 +61,37 @@ export function drawFighter(p, f, images, x, y, k, t) {
     c.rotate(force * 0.006)
   }
   const unit = ((height / 165) * permille) / 1000
+  if (f.roll && f.id !== 7) {
+    const u = f.phaseTime / f.phaseLength
+    const a = clamp((u - 0.085) / 0.815, 0, 1)
+    const theta = Math.PI * 2 * (a - Math.sin(2 * Math.PI * a) * 0.08)
+    const tuck = Math.sin(Math.PI * a)
+    // Rotate the tucked drawing around the hips, planting the entry and exit feet.
+    const pivot = sh * unit * 0.5
+    const radius = pivot * (1 - tuck) + height * 0.333 * tuck
+    c.translate(0, -radius)
+    c.rotate(theta)
+    c.translate((anchor - sw * 0.5) * unit * tuck, pivot)
+  }
   const draw = (ox) => c.drawImage(img, sx, sy, sw, sh, ox - anchor * unit, -sh * unit, sw * unit, sh * unit)
-  if (f.roll || Math.abs(f.vx) > 460) {
+  if (f.roll) {
+    c.save()
+    c.globalAlpha *= 0.48
+    const a = f.phaseTime / f.phaseLength
+    const angle = f.id === 7 ? Math.PI * 2 * a : 0
+    const radius = height * (f.id === 7 ? 0.245 : 0.37)
+    c.translate(f.id === 7 ? -height * 0.1 : 0, f.id === 7 ? -radius : -sh * unit * 0.5)
+    c.rotate(angle)
+    for (let i = 0; i < 2; i++) {
+      c.rotate(Math.PI)
+      c.beginPath()
+      c.arc(0, 0, radius, i * 0.29, 1.8)
+      c.lineWidth = 3
+      c.strokeStyle = i ? col : '#fff8d2'
+      c.stroke()
+    }
+    c.restore()
+  } else if (Math.abs(f.vx) > 460) {
     c.save()
     c.globalAlpha *= 0.19
     draw(-32)

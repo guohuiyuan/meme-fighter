@@ -1,3 +1,4 @@
+import { levels, winPoints, costs, rank, ranks } from './progress.js'
 import { pageSize, groups, compact } from './catalog.js'
 import { arts, mana } from './arts.js'
 import { ink, gold, white, pink, blue, pen, region, button } from './paint.js'
@@ -136,7 +137,7 @@ export function menu(h, state, images, now, feed = false, pressed = '') {
     p.line(split[j], split[j + 1], split[j + 2], split[j + 3], ink, 15)
     p.line(split[j], split[j + 1], split[j + 2], split[j + 3], gold, 6)
   }
-  const size = Math.min(wide ? sh * 0.162 : sh * 0.119, bw * 0.126, 107)
+  const size = Math.min(wide ? sh * 0.162 : sh * 0.119, bw * (feed ? 0.126 : 0.1), 107)
   const logoY = top + size * 0.6
   const labelH = Math.min(94, sh * 0.223, bw * 0.16)
   for (let i = 0; i < 2; i++) {
@@ -171,7 +172,7 @@ export function menu(h, state, images, now, feed = false, pressed = '') {
     txt(badge, -width * 0.324, -labelH * 0.19, labelH * 0.29, ink, 1, 0.14, ink, 'center', width * 0.23)
     txt(r.name, width * 0.14, -labelH * 0.2, labelH * 0.38, white, 1, 0.09, white, 'center', width * 0.61)
     txt(
-      r.type + '  /  ' + r.skill,
+      (feed ? '' : rank(id) + '  ') + r.type + '  /  ' + r.skill,
       0,
       labelH * 0.235,
       labelH * 0.228,
@@ -203,7 +204,7 @@ export function menu(h, state, images, now, feed = false, pressed = '') {
     space = bottom - cut
   const bhit = Math.min(115, Math.max(88, space * 0.238))
   const btnY = bottom - bhit / 2
-  const cardH = Math.min(211, Math.max(88, space - bhit - (wide ? 54 : 100)), bw * 0.323)
+  const cardH = Math.min(211, Math.max(78, space - bhit - (wide ? 60 : 100)), bw * 0.323)
   const rowY = cut + (space - bhit) * 0.56
   const nav = Math.min(84, bw * 0.093),
     page = state.page || 0
@@ -261,6 +262,15 @@ export function menu(h, state, images, now, feed = false, pressed = '') {
       cardW * 0.89,
     )
     c.restore()
+    if (costs[i] > state.points && !state.editEnemy) {
+      bar(0, -cardH * 0.103, cardW - 4, cardH * 0.768, '#100d255a', sk * 0.76)
+      bar(0, 0, cardW * 0.95, cardH * 0.25, ink, 3)
+      const n = Math.min(cardH * 0.18, cardW * 0.2)
+      const ax = -cardW * 0.28
+      disc(ax, -n * 0.16, n * 0.31, ink, 2, gold)
+      rect(ax - n * 0.45, -n * 0.08, n * 0.9, n * 0.61, gold)
+      txt(costs[i] + '分', cardW * 0.1, 0, n, gold, 0, 0.05, ink, 'center', cardW * 0.56)
+    }
     if (sel >= 0) {
       bar(-cardW * 0.5 + 31 + sk, -cardH * 0.5 + 9, 60, 32, color, 5, 3)
       txt(sel ? 'CPU' : '1P', -cardW * 0.5 + 31 + sk, -cardH * 0.5 + 8, 20, ink, 1, 0.12)
@@ -269,26 +279,26 @@ export function menu(h, state, images, now, feed = false, pressed = '') {
     zones.push(region('id' + i, px, rowY, cell - 3, zHeight))
   }
   const gap = rowY - cardH * 0.5 - cut
-  const gy = cut + gap * 0.51
-  if (gap >= 23)
-    txt(
-      (state.editEnemy ? '选择对手' : '选择斗士') +
-        '   ' +
-        (page + 1) +
-        ' / ' +
-        groups.length +
-        '   ' +
-        groups[page],
-      x,
-      gy,
-      Math.min(25, gap * 0.68),
-      white,
-      0,
-      0.08,
-    )
-  else
-    for (let i = 0; i < groups.length; i++)
-      bar(x + (i - 1.5) * 39, cut + 6, 30, 5, page === i ? gold : '#70668d')
+  const gy = cut + gap * 0.56
+  const need = costs.find((n) => n > state.points)
+  const locked = state.locked != null && costs[state.locked] > state.points
+  const info = locked
+    ? roster[state.locked].name + '  还差 ' + (costs[state.locked] - state.points) + ' 分解锁'
+    : (state.editEnemy ? '选择对手' : '选择斗士') +
+      '  ' +
+      (page + 1) +
+      '/4    ' +
+      groups[page] +
+      '  ' +
+      ranks[page] +
+      ' 级'
+  const progress =
+    (state.saveFailed ? '暂存  ' : '胜 +' + winPoints[state.difficulty] + '   ') +
+    (need ? '积分 ' + state.points + ' / ' + need : '全员解锁')
+  const scale = Math.min(25, Math.max(17, gap * 0.57))
+  const half = Math.min(bw * 0.45, allW * 0.52)
+  txt(info, x - half, gy, scale, locked ? gold : white, 0, 0.05, ink, 'left', half * 1.22)
+  txt(progress, x + half, gy, scale, gold, 0, 0.05, ink, 'right', half * 0.73)
   const btnW = Math.min(bw - 26, Math.max(allW, 540), 900)
   const gapTop = rowY + cardH * 0.5,
     free = btnY - bhit / 2 - gapTop
@@ -328,12 +338,45 @@ export function menu(h, state, images, now, feed = false, pressed = '') {
       'center',
       Math.min(160, bw * 0.5 - btnW * 0.5 - 18),
     )
-  if (!feed && h.platform === 'toy') {
-    const cx = b.left + 44,
-      y = top + 43
-    disc(cx, y, 33, ink, 3, '#ffffff99')
-    icon(state.mute ? 'mute' : 'sound', cx, y, 33, white)
-    zones.push(region('sound', cx, y, 88))
-  }
+  audioButtons(p, b, state, zones)
+  const dw = Math.min(190, bw * 0.211),
+    dx = b.right - dw * 0.5 - 7
+  const dy = top + 43
+  const color = [null, '#91ffbf', blue, gold, '#ff6689'][state.difficulty]
+  bar(dx, dy, dw, 62, ink, 6, 3, color)
+  txt(
+    '电脑 ' + levels[state.difficulty] + ' ›',
+    dx,
+    dy - 2,
+    Math.min(28, dw * 0.155),
+    color,
+    0,
+    0.05,
+    ink,
+    'center',
+    dw * 0.93,
+  )
+  zones.push(region('level', dx, dy, dw + 10, 86))
   return zones
+}
+export function audioButtons(p, b, state, zones) {
+  const y = b.top + 43,
+    n = Math.min(78, (b.right - b.left) * 0.112)
+  for (const [i, key] of ['sound', 'music'].entries()) {
+    const x = b.left + n * (i + 0.5),
+      off = state.mute || (i && state.musicOff)
+    p.disc(x, y, n * 0.414, ink, 3, off ? '#a1a0bc' : white)
+    if (!i) p.icon(state.mute ? 'mute' : 'sound', x, y, n * 0.47, white)
+    else {
+      const col = off ? '#a1a0bc' : gold,
+        r = n * 0.14
+      for (const k of [-1, 1]) {
+        p.disc(x + k * r - 4, y + r - k * 2, r * 0.61, col)
+        p.line(x + k * r, y + r - k * 2, x + k * r, y - r - k * 2, col, 4)
+      }
+      p.line(x - r - 2, y - r + 2, x + r + 2, y - r - 2, col, 6)
+      if (off) p.line(x - 15, y - 15, x + 15, y + 15, pink, 4)
+    }
+    zones.push(region(key, x, y, n, 86))
+  }
 }
