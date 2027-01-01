@@ -29,7 +29,7 @@ export function redeem(s, id) {
 }
 export function settle(s, g) {
   if (!g.end || g.reward || g.auto || g.local || g.online || g.raid || g.debugUsed || !g.participated) return
-  const points = g.winner === 0 ? winPoints[g.difficulty] : 1
+  const points = g.winner === (g.sides?.[0] ?? 0) ? winPoints[g.difficulty] : 1
   s.points += points
   g.reward = { points }
 }

@@ -42,6 +42,7 @@ try {
     const shot = async (name) => page.screenshot({ path: dir + '/' + name + width + '.png' })
     await tap('start')
     await zone('fight')
+    await tap('army')
     await tap('+00')
     await tap('+12')
     assert.deepEqual((await plan()).teams, [
@@ -106,12 +107,15 @@ try {
       await tap('start')
       if (map === 1) {
         await tap('count')
-        await tap('hero2')
+        await tap('change-2')
+        await tap('pick-7')
+        await tap('army')
         await tap('+20')
         await tap('mirror')
         await tap('pair')
         assert.deepEqual((await plan()).teams, Array(4).fill([2, 1, 1]))
       }
+      if (map > 1) await tap('army')
       if (map === 2) {
         await tap('squad')
         await tap('squad')

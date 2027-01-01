@@ -40,7 +40,7 @@ try {
       await page.touchscreen.tap(x, y)
     }
 
-    for (const key of ['start', 'count', 'map', 'map', 'squad', 'squad']) await tap(key)
+    for (const key of ['start', 'count', 'map', 'map', 'army', 'squad', 'squad']) await tap(key)
     await page.evaluate(() => {
       const { h, app } = testArena
       Object.assign(h.store, { first: 8, second: 10, owned: [8] })

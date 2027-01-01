@@ -330,7 +330,7 @@ function mark(p, f, x, y, k, g) {
   if (!troop) rect(x - span * 0.5, y + 24, span * (f.stamina / 100), 2, white)
 }
 function hud(p, h, g, b, x, w, images) {
-  const { bar, txt, disc } = p,
+  const { bar, txt, disc, rect } = p,
     wide = w > b.bottom - b.top
   const y = b.top + 42,
     left = b.left + 4,
@@ -380,7 +380,24 @@ function hud(p, h, g, b, x, w, images) {
         )
     }
   }
-  if (g.captains > 2) {
+  if (g.sides && g.captains > 2) {
+    const order = g.fighters.slice(0,g.captains).sort((a,b) => a.team-b.team)
+    const half = Math.ceil(order.length/2)
+    const cell = Math.min(98, (w/2-58)/half)
+    for (const [i,f] of order.entries()) {
+      const me = f.i === (g.me ?? 0)
+      const xx = i < half ? left+(i+0.5)*cell : right-(order.length-i-0.5)*cell
+      const color = f.hp ? teams[f.team] : '#8e8177'
+      bar(xx,y,cell-5,68,'#241915e8',1,me ? 4 : 2,color)
+      head(p, images, f.id, xx, y-8, Math.min(51,cell-8), f.hp ? 0 : 1)
+      if (me || !f.hp) txt(f.hp ? '我' : '×',xx-cell*0.23,y-22,18,gold,3)
+      for (const [j,pct] of [f.hp / f.max,f.mp / f.maxmp].entries()) {
+        const len = cell - 10
+        rect(xx-len/2,y+17+j*8,len,6,'#54453a')
+        if (f.hp && pct) rect(xx-len/2,y+17+j*8,len*pct,6,j?'#ffae38':'#77ee8a')
+      }
+    }
+  } else if (g.captains > 2) {
     const cell = (w - 106) / 4
     for (const f of g.fighters.slice(0, g.captains)) {
       const xx = x + (f.i < 2 ? -53 : 53) + (f.i - 1.5) * cell
@@ -1176,7 +1193,7 @@ export function screen(h, state, images) {
   const g = state.battle,
     result = g?.end,
     help = state.help,
-    win = g?.fighters[g.winner],
+    win = g?.sides ? g.fighters.find(f=>f.team===g.winner && f.hp) : g?.fighters[g.winner],
     stats = g?.auto || g?.local ? win : g?.fighters[0]
   const heading = !result
     ? '暂停'
@@ -1184,6 +1201,8 @@ export function screen(h, state, images) {
       ? '平局'
       : g.local
         ? (win.i ? '2P' : '1P') + ' 胜出'
+        : g.sides
+          ? teamNames[g.winner] + (g.winner === g.sides[0] ? ' · 胜利!' : '胜出')
         : g.auto || g.captains > 2
           ? teamNames[win.team] + ' · ' + roster[win.id].name + ' 胜出'
           : win.i

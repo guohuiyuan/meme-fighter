@@ -1009,7 +1009,10 @@ export function createBattle({ VFX, SFX, Keyboard }, seed) {
       const d = Math.abs(t.x - f.x),
         z = t.z - f.z,
         x = Math.sign(t.x - f.x)
-      const h = { right: x > 0, left: x < 0, up: z < -6, down: z > 6 }
+      const lane = this.approach && d > 60
+        ? clamp(t.z + this.approach * Math.min(1, (d - 60) / 130), 5, 95) - f.z
+        : z
+      const h = { right: x > 0, left: x < 0, up: lane < -6, down: lane > 6 }
       // Do not feed attacks into a protected recovery. Leave the last few
       // ticks for a timed punish, and still defend against incoming shots.
       if (t.invul > 4 || t.tag === 'lying') {

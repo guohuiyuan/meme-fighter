@@ -87,7 +87,7 @@ function host() {
   }
 }
 try {
-  for (const count of [2, 4]) {
+  for (const count of [2, 3, 4]) {
     const page = await browser.newPage({ viewport: { width: count * 390, height: 740 } })
     const errors = []
     page.on('pageerror', (e) => errors.push(e.message))
@@ -147,15 +147,34 @@ try {
       await click(frames[0], count === 2 ? 'find' : 'create')
       await frames[0].waitForFunction(() => document.querySelector('#pk h2')?.innerText.match(/寻找|123456/))
       for (const f of frames.slice(1)) {
-        if (count === 4) await f.locator('input').fill('123456')
+        if (count !== 2) await f.locator('input').fill('123456')
         await click(f, count === 2 ? 'find' : 'join')
       }
-      if (count === 4) {
+      if (count !== 2) {
         await frames[0].waitForFunction(
-          () =>
-            document.querySelectorAll('#pk li strong').length === 4 &&
+          (n) =>
+            document.querySelectorAll('#pk li strong').length === n &&
             !document.querySelector('#pk').innerText.includes('连接中'),
+          count,
         )
+        if (count === 3) {
+          for (const act of [
+            'team-2',
+            'team-2',
+            'team-2',
+            'add',
+            'add',
+            'hero-4',
+            'kick-4',
+            'add',
+            'add',
+            'add',
+            'add',
+          ])
+            await click(frames[0], act)
+          await frames[1].waitForFunction(() => document.querySelectorAll('#pk li').length === 8)
+          await page.screenshot({ path: 'reports/pk-roster.png' })
+        }
         await frames[0].evaluate(() => document.querySelector('[data-act=begin]').click())
       }
       await Promise.all(
@@ -163,13 +182,20 @@ try {
       )
       assert.deepEqual(
         await every(() => testArena.h.store.battle.fighters.length),
-        Array(count).fill(count === 2 ? 2 : 44),
+        Array(count).fill(count === 2 ? 2 : count === 3 ? 14 : 44),
       )
       assert.deepEqual(
         await every(() => testArena.h.store.battle.me),
         frames.map((_, i) => i),
       )
       assert.deepEqual(await every(() => testArena.h.store.battle.time), Array(count).fill(null))
+      if (count === 3) {
+        assert.deepEqual(
+          await every(() => testArena.h.store.battle.fighters.slice(0, 8).map((f) => f.team)),
+          Array(3).fill([0, 1, 1, 1, 1, 1, 1, 1]),
+        )
+        assert.deepEqual(await every(() => testArena.h.store.battle.humans), [3, 3, 3])
+      }
       await every((i) => {
         if (i === 0) testArena.app.key('KeyD', true)
       })
@@ -209,6 +235,14 @@ try {
           f.waitForFunction(() => document.querySelector('[data-act="board"]') && !testArena.h.store.battle),
         ),
       )
+      if (count === 3) {
+        const messages = await every(() => document.querySelector('#pk h2').innerText)
+        assert.equal(messages[1], messages[2])
+        assert.ok(
+          messages.every((t) => /胜|平局/.test(t)),
+          messages.join(','),
+        )
+      }
       const log = await page.evaluate(() => window.log)
       const scores = log.filter(([, kind, op]) => kind === 'rank' && op === 'submit')
       assert.equal(scores.length, count === 2 ? 1 : 0)

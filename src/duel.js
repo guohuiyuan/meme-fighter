@@ -508,7 +508,7 @@ export function initDuel(g, roster) {
   )
   function spawn(i) {
     const v = g.fighters[i],
-      human = v.copyOf == null && !g.auto && v.unit == null && (i === 0 || g.local || g.online)
+      human = v.copyOf == null && !g.auto && v.unit == null && (i === 0 || g.local || (g.online && i < g.humans))
     const f = new H.Fighter(defs[i], {
       team: v.team,
       human,
@@ -522,6 +522,8 @@ export function initDuel(g, roster) {
     if (v.unit != null) f.ai = new SoldierAI(f, v.team || g.online ? g.difficulty : 2, v.lane, v.rank)
     else if (!human) {
       f.ai = new H.AI(f, g.difficulty)
+      // Flank the solo player in separate lanes, then close for the hit.
+      if (g.sides && i < g.captains) f.ai.approach = v.z / Z
       if (v.copyOf != null) {
         f.copyOf = v.copyOf
         f.ai.wait = 0
@@ -627,14 +629,22 @@ export function initDuel(g, roster) {
     world.fighters[slot] = copy
     emit(copy, 'pages')
   }
+  function teamAlive(team) {
+    for (let i = 0; i < g.captains; i++) {
+      const hero = world.fighters[i]
+      if (hero.team === team && !hero.ko) return true
+    }
+    return false
+  }
   world.onKO = (f, src) => {
     if (f.copyOf != null) {
       emit(f, 'pages')
       return
     }
     for (const c of f.copies || []) if (!c.ko) c.killBy(null, world)
-    if (g.reserves && f.def.unit == null) g.reserves[f.team].fill(0)
-    if (g.captains > 2 && !g.auto && f.def.unit == null) {
+    const eliminated = f.def.unit == null && !teamAlive(f.team)
+    if (eliminated && g.reserves) g.reserves[f.team].fill(0)
+    if (eliminated && g.captains > 2 && !g.auto) {
       for (const ally of world.fighters)
         if (ally.team === f.team && ally.def.unit != null) ally.killBy(null, world)
       for (const p of world.projs) if (p.team === f.team) p.dead = true
@@ -648,11 +658,11 @@ export function initDuel(g, roster) {
     reinforce(f) {
       const v = g.fighters[f.slot]
       const stock = g.reserves[f.team]
-      if (!stock[v.unit] || world.fighters[f.team].ko) return
+      if (!stock[v.unit] || !teamAlive(f.team)) return
       stock[v.unit]--
       const next = spawn(f.slot)
       next.world = world
-      next.facing = f.team % 2 ? -1 : 1
+      next.facing = v.spawnDir
       next.x = next.facing > 0 ? 30 : world.width - 30
       next.z = Math.max(6, Math.min(94, 50 + v.lane))
       next.invul = 24

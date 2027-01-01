@@ -12,6 +12,8 @@ import {
   lockstep,
   findMatch,
   validRoom,
+  privateOptions,
+  validSeats,
 } from '../platform/bilibili/versus.js'
 
 test('all four team labels use distinct colors with readable contrast on the HUD', () => {
@@ -225,4 +227,132 @@ test('ordinary soldiers threaten a stationary captain and mixed arms punish inde
     assert.ok(r.tick > 480 && r.tick < 1200 && r.longest < 150)
   }
   assert.ok(guarded.tick > full.tick && guarded.breaks > 0)
+})
+
+test('one versus many keeps the selected opponents on a shared team and spawns across all maps', () => {
+  const captains = [4, 1, 6, 0, 9, 17, 19, 8, 2, 3, 5, 7]
+  for (let opponents = 1; opponents <= 11; opponents++) {
+    for (const map of maps.keys()) {
+      const g = match(4, 1, false, 40, false, false, 2, {
+        captains,
+        map,
+        sides: [0, ...Array(opponents).fill(1)],
+      })
+      assert.deepEqual(
+        g.fighters.map((f) => f.id),
+        captains.slice(0, opponents + 1),
+      )
+      assert.deepEqual(
+        g.fighters.map((f) => f.team),
+        [0, ...Array(opponents).fill(1)],
+      )
+      assert.equal(new Set(g.fighters.map((f) => [f.x, f.z].join('/'))).size, opponents + 1)
+      assert.ok(g.fighters.every((f) => f.x > 0 && f.x < g.width && Math.abs(f.z) < 120))
+      const world = engineWorld(g)
+      assert.ok(world.fighters.slice(1).every((f) => f.ai && f.facing === -1))
+      for (let n = 0; n < 180; n++) step(g, 1 / 60)
+      assert.ok(world.fighters.slice(1).every((f) => f.hp === f.maxhp && (!f.ai.target || !f.ai.target.team)))
+    }
+  }
+})
+test('the first red knockout preserves reinforcements and only the final knockout ends the round', () => {
+  const g = match(0, 4, false, 52, false, false, 2, {
+    sides: [0, 1, 1, 1],
+    teams: [
+      [0, 0, 0],
+      [10, 4, 10],
+    ],
+  })
+  const world = engineWorld(g)
+  const [player, first, second, last, soldier] = world.fighters
+  first.killBy(player, world)
+  soldier.killBy(player, world)
+  step(g, 1 / 60)
+  assert.equal(g.end, false)
+  assert.deepEqual(g.reserves[1], [6, 2, 6])
+  for (let i = 0; i < 103; i++) step(g, 1 / 60)
+  assert.equal(g.reserves[1][0], 5)
+  assert.ok(g.fighters[4].hp > 0)
+  second.killBy(player, world)
+  step(g, 1 / 60)
+  assert.equal(g.end, false)
+  last.killBy(player, world)
+  step(g, 1 / 60)
+  assert.equal(g.end, true)
+  assert.equal(g.winner, 0)
+  assert.deepEqual(g.reserves[1], [0, 0, 0])
+  assert.ok(g.fighters.slice(1).every((f) => !f.hp))
+})
+test('challenge timeout compares team health ratios, lone defeat and simultaneous KO resolve immediately', () => {
+  for (const [green, red, winner] of [
+    [750, 1500, -1],
+    [751, 1500, 0],
+    [749, 1500, 1],
+    [0, 900, 1],
+    [0, 0, -1],
+  ]) {
+    const g = match(0, 1, false, 42, false, false, 2, { sides: [0, 1, 1] })
+    const w = engineWorld(g)
+    const [solo, first, second] = w.fighters
+    first.killBy(solo, w)
+    if (!green) solo.killBy(second, w)
+    else {
+      solo.hp = green
+      g.time = 0
+    }
+    if (!red) second.killBy(solo, w)
+    else second.hp = red
+    step(g, 1 / 60)
+    assert.ok(g.end)
+    assert.equal(g.winner, winner)
+  }
+})
+test('challenge rooms isolate host and share a single army, only free slots use AI', () => {
+  assert.ok(validRoom(privateOptions(1, 0), false))
+  assert.ok(!validRoom(privateOptions(1, 0), true, 1200))
+  assert.ok(validSeats([0, 0, 1, 1], [2, 3], 2))
+  assert.ok(validSeats([0, 1], [1], 1))
+  for (const [sides, bots] of [
+    [[0, 0], []],
+    [[0, 4], []],
+    [[0, 1, 2], [31]],
+    [[0, 1], [4]],
+    [[0, ...Array(12).fill(1)], Array(11).fill(2)],
+  ]) {
+    assert.ok(!validSeats(sides, bots, 2))
+  }
+  const g = match(0, 1, false, 9, false, false, 2, {
+    online: true,
+    sides: [0, 1, 1, 1, 1, 1, 1, 1],
+    humans: 3,
+    captains: [0, 1, 4],
+    teams: [
+      [1, 1, 1],
+      [1, 1, 1],
+    ],
+  })
+  const fighters = engineWorld(g).fighters
+  assert.equal(fighters.length, 14)
+  assert.ok(fighters.slice(0, 3).every((f) => !f.ai))
+  assert.ok(fighters.slice(3).every((f) => f.ai))
+  assert.equal(new Set(fighters.slice(0, 8).map((f) => f.def.id)).size, 8)
+  assert.deepEqual(
+    fighters.slice(8).map((f) => f.team),
+    [0, 0, 0, 1, 1, 1],
+  )
+})
+
+test('surviving teammate wins for an eliminated player and unused colours do not spawn troops', () => {
+  const g = match(0, 1, false, 8, false, false, 2, { sides: [3, 3, 1, 1], teams: Array(4).fill([1, 1, 1]) })
+  const w = engineWorld(g)
+  assert.deepEqual(
+    g.fighters.map((f) => f.team),
+    [3, 3, 1, 1, 1, 1, 1, 3, 3, 3],
+  )
+  for (const i of [0, 2, 3]) {
+    w.fighters[i].killBy(null, w)
+    step(g, 1 / 60)
+    assert.equal(g.end, i === 3)
+  }
+  assert.equal(g.winner, 3)
 })

@@ -44,12 +44,26 @@ export const maxCount = units.map((u) => u.field + u.reserve)
 export const roomArmies = [0, 1, 2, 3, 4].map((n) => [n, n, n]).concat([maxCount])
 export const roomSize = (i) => roomArmies[i].reduce((sum, n) => sum + n, 0)
 export const fieldCount = (counts) => counts.reduce((sum, n, i) => sum + Math.min(n, units[i].field), 0)
+export const roomLimit = 12
+export function validSides(sides) {
+  return (
+    Array.isArray(sides) &&
+    sides.length >= 2 &&
+    sides.length <= roomLimit &&
+    sides.every((side) => Number.isInteger(side) && side >= 0 && side < 4) &&
+    new Set(sides).size >= 2
+  )
+}
 export const times = [0, 30, 60, 90]
 export function formation(setup) {
-  const count = Math.min(4, Math.max(2, setup?.teams?.length || 2))
+  const sides = validSides(setup?.sides)
+    ? [...setup.sides]
+    : Array.from({ length: Math.min(4, Math.max(2, setup?.teams?.length || 2)) }, (_, i) => i)
+  const count = Math.max(...sides) + 1
   return {
     map: mapId(setup?.map),
-    captains: setup?.captains?.slice(0, count) || [],
+    sides,
+    captains: setup?.captains?.slice(0, sides.length) || [],
     seconds: times.includes(setup?.seconds) ? setup.seconds : 0,
     teams: Array.from({ length: count }, (_, side) =>
       maxCount.map((max, i) => Math.min(max, Math.max(0, setup?.teams?.[side]?.[i] | 0))),
@@ -62,7 +76,11 @@ export function enlist(g, setup, create) {
   g.plan = plan
   g.reserves = plan.teams.map((row) => row.map((n, i) => Math.max(0, n - units[i].field)))
   for (const [side, counts] of plan.teams.entries()) {
-    const captain = g.fighters[side]
+    const captain = g.fighters.find((f) => f.team === side)
+    if (!captain) {
+      g.reserves[side].fill(0)
+      continue
+    }
     for (const [type, n] of counts.entries()) {
       const unit = units[type]
       for (let j = 0; j < Math.min(n, unit.field); j++) {
@@ -80,6 +98,7 @@ export function enlist(g, setup, create) {
           unit.role,
           unit.hp,
         )
+        v.spawnDir = v.dir = captain.dir
         v.unit = type
         v.rank = j
         v.lane = lane / 2.74

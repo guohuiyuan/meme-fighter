@@ -42,7 +42,7 @@ try {
           await page.touchscreen.tap(x, y)
         }
 
-        for (const key of ['start', 'count', 'map', 'map', 'squad', 'squad']) await tap(key)
+        for (const key of ['start', 'count', 'map', 'map', 'army', 'squad', 'squad']) await tap(key)
         await page.evaluate((adaptive) => {
           if (!adaptive) testArena.h.mobile = false
           const { h, app } = testArena

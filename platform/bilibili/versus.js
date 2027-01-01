@@ -1,4 +1,4 @@
-import { roomArmies } from '../../src/troops.js'
+import { roomArmies, validSides } from '../../src/troops.js'
 import { models } from '../../src/models.js'
 import { maps } from '../../src/maps.js'
 
@@ -58,8 +58,16 @@ export const privateOptions = (map, army) => ({
   maxMembers: 4,
   open: true,
   visible: false,
-  props: { mode: version + '-private', map, army },
+  props: { mode: version + '-seats', map, army },
 })
+export function validSeats(sides, bots, humans) {
+  return (
+    validSides(sides) &&
+    Array.isArray(bots) &&
+    sides.length === humans + bots.length &&
+    bots.every((id) => Number.isInteger(id) && !!models[id])
+  )
+}
 export function validRoom(room, ranked, power) {
   const { mode, map, army, power: host } = room.props
   if (
@@ -76,7 +84,7 @@ export function validRoom(room, ranked, power) {
         army === 0 &&
         Number.isInteger(host) &&
         Math.abs(power - host) <= windowSize
-    : mode === version + '-private' && room.maxMembers === 4
+    : mode === version + '-seats' && room.maxMembers === 4
 }
 const actions = ['attack', 'jump', 'guard', 'skill', 'lift', 'slam', 'ult', 'roll']
 const pressOffset = 4 + actions.length

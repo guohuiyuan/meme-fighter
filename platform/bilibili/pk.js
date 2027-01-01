@@ -1,6 +1,6 @@
-import { roomArmies, roomSize } from '../../src/troops.js'
+import { roomArmies, roomSize, roomLimit, validSides } from '../../src/troops.js'
 import { roster } from '../../src/combat.js'
-import { maps, teamNames } from '../../src/maps.js'
+import { maps, teamNames, teamColors } from '../../src/maps.js'
 import {
   eligible,
   findMatch,
@@ -11,6 +11,7 @@ import {
   saveProfile,
   strength,
   validRoom,
+  validSeats,
 } from './versus.js'
 
 const errors = {
@@ -74,11 +75,11 @@ export function installPK(h, app) {
         btn('army', army ? '每队 ' + roomSize(army) + ' 兵 >' : '无小兵 >') +
         '</div>' +
         '<div>' +
-        btn('create', '好友开房  2–4 人', 'jade') +
+        btn('create', '好友开房', 'jade') +
         '<input maxlength="24" aria-label="房间号" placeholder="房间号" autocomplete="off" spellcheck="false">' +
         join +
         '</div>' +
-        '<p>好友房每人一队 · 地图由房主选择</p>' +
+        '<p>房主可加入电脑、调整队伍 · 同色是队友</p>' +
         back,
     )
   }
@@ -209,6 +210,43 @@ export function installPK(h, app) {
   function lobby(s) {
     const { room, ranked, stats, id } = s
     const me = room.myId
+    const teams = new Map()
+    let bots = []
+    function rosterState() {
+      const members = room.members
+      const sides = members.map((m, i) => teams.get(m.openId) ?? i)
+      return { sides: sides.concat(bots.map((b) => b.side)), bots: bots.map((b) => b.id) }
+    }
+    function syncSeats() {
+      if (!room.isHost || ranked || s.started || s.starting) return
+      bots = bots.slice(0, roomLimit - room.members.length)
+      const seats = rosterState()
+      const signature = JSON.stringify(seats)
+      if (room.members.length > 1 && s.broadcast !== signature) {
+        room.send({ type: 'seats', ...seats, ids: room.members.map((m) => m.openId) })
+        s.broadcast = signature
+      }
+    }
+    s.editSeats = (action) => {
+      if (!room.isHost || ranked || s.started || s.starting) return
+      const people = room.members
+      const { sides } = rosterState()
+      const i = Number(action.split('-')[1]),
+        j = i - people.length
+      if (action === 'add' && sides.length < roomLimit) {
+        const used = [...s.players.values()].map((p) => p.id).concat(bots.map((b) => b.id))
+        bots.push({
+          side: ((sides[people.findIndex((m) => m.isHost)] ?? 0) + 1) % 4,
+          id: roster.findIndex((_, k) => !used.includes(k)),
+        })
+      } else if (action.startsWith('team-') && sides[i] != null) {
+        const side = (sides[i] + 1) % 4
+        if (people[i]) teams.set(people[i].openId, side)
+        else bots[j].side = side
+      } else if (action.startsWith('kick-') && bots[j]) bots.splice(j, 1)
+      else if (action.startsWith('hero-') && bots[j]) bots[j].id = (bots[j].id + 1) % roster.length
+      refresh()
+    }
     const hello = { type: 'pick', id, elo: stats.elo, ranked }
     s.players.set(me, hello)
     function refresh() {
@@ -232,18 +270,30 @@ export function installPK(h, app) {
         )
         if (ready && members.length === 2 && room.isHost) start()
       } else {
-        const rows = members
-          .map(
-            (m) =>
-              '<li><b>' +
-              (m.isHost ? '主' : '客') +
-              '</b><span>' +
-              escapeText(m.nickname || '玩家') +
-              (m.openId === me ? ' · 我' : '') +
-              '</span><strong>' +
-              (roster[s.players.get(m.openId)?.id]?.name || '连接中') +
-              '</strong></li>',
-          )
+        syncSeats()
+        const { sides } = rosterState()
+        const rows = sides
+          .map((side, i) => {
+            const m = members[i]
+            const who = m
+              ? escapeText(m.nickname || '玩家') + (m.openId === me ? ' · 我' : '')
+              : '电脑 ' + (i - members.length + 1)
+            const hero = m
+              ? roster[s.players.get(m.openId)?.id]?.name || '连接中'
+              : roster[bots[i - members.length].id].name
+            const color = '<b style="color:' + teamColors[side] + '">' + teamNames[side] + '</b>'
+            return (
+              '<li class="seat">' +
+              (room.isHost ? btn('team-' + i, color + ' ›') : color) +
+              '<span>' +
+              who +
+              '</span>' +
+              (!m && room.isHost
+                ? btn('hero-' + i, hero + ' ›') + btn('kick-' + i, '×', 'kick')
+                : '<strong>' + hero + '</strong>') +
+              '</li>'
+            )
+          })
           .join('')
         const key = rows + ready + room.isHost
         if (s.lastView === key) return
@@ -256,12 +306,17 @@ export function installPK(h, app) {
             roomSize(room.props.army) +
             ' 兵 · ' +
             members.length +
-            '/4 人</p><ol>' +
+            '/' +
+            room.maxMembers +
+            ' 人</p><ol>' +
             rows +
             '</ol>' +
-            '<p>将房间号告诉好友，邀请加入</p><div>' +
+            '<p>' +
+            (validSides(sides) ? '同色是队友 · 共 ' + sides.length + ' 名角色' : '至少两队才能开战') +
+            '</p><div>' +
             btn('hub', '离开房间') +
-            (room.isHost && members.length > 1 && ready ? btn('begin', '开战', 'hot') : '') +
+            (room.isHost && sides.length < roomLimit ? btn('add', '＋ 加入电脑', 'jade') : '') +
+            (room.isHost && validSides(sides) && ready ? btn('begin', '开战', 'hot') : '') +
             '</div>',
         )
       }
@@ -269,10 +324,12 @@ export function installPK(h, app) {
     function start() {
       if (!room.isHost || s.started || s.starting || current !== s) return
       const ids = room.members.map((m) => m.openId)
-      if (ids.length < 2 || ids.some((uid) => !s.players.has(uid))) return
+      const seats = rosterState()
+      if (!validSides(seats.sides) || ids.some((uid) => !s.players.has(uid))) return
       s.starting = true
       const data = {
         type: 'start',
+        ...seats,
         ids,
         seed: Math.floor(Math.random() * 2147483646) + 1,
         players: ids.map((uid) => s.players.get(uid)),
@@ -292,11 +349,15 @@ export function installPK(h, app) {
     function begin(data) {
       if (s.started) return
       const { ids, players, seed } = data
+      // Ranked games are always two humans. Preserve compatibility with earlier clients.
+      const sides = ranked ? [0, 1] : data.sides
+      const bots = ranked ? [] : data.bots
       if (
         !Array.isArray(ids) ||
         !Array.isArray(players) ||
-        ids.length < 2 ||
-        ids.length > 4 ||
+        ids.length < 1 ||
+        ids.length > room.maxMembers ||
+        !validSeats(sides, bots, ids.length) ||
         ids.length !== room.members.length ||
         new Set(ids).size !== ids.length ||
         ids.some((uid) => !room.members.some((m) => m.openId === uid)) ||
@@ -315,6 +376,7 @@ export function installPK(h, app) {
       s.ids = ids
       s.me = ids.indexOf(me)
       s.playersBySlot = players
+      s.team = sides[s.me]
       s.link = lockstep(room, ids, seed, () => {
         if (s === current) stop('同步超时，本场取消')
       })
@@ -325,6 +387,8 @@ export function installPK(h, app) {
         seed,
         room.props.map,
         ranked ? 0 : room.props.army,
+        sides,
+        bots,
       )
       // Reserve the loss first. Quitting or closing the page cannot preserve a streak.
       if (ranked) {
@@ -342,8 +406,29 @@ export function installPK(h, app) {
             roster[data.id] &&
             data.ranked === ranked
           ) {
-            if (!s.players.has(from)) room.send(hello)
+            if (!s.players.has(from)) {
+              room.send(hello)
+              s.broadcast = null
+            }
             s.players.set(from, data)
+            refresh()
+          }
+          if (
+            !ranked &&
+            data.type === 'seats' &&
+            from === room.hostId &&
+            Array.isArray(data.ids) &&
+            data.ids.length === room.members.length &&
+            data.ids.every((uid) => room.members.some((m) => m.openId === uid)) &&
+            Array.isArray(data.sides) &&
+            data.sides.every((n) => Number.isInteger(n) && n >= 0 && n < 4) &&
+            Array.isArray(data.bots) &&
+            data.bots.every((id) => Number.isInteger(id) && !!roster[id]) &&
+            data.sides.length === data.ids.length + data.bots.length &&
+            data.sides.length <= roomLimit
+          ) {
+            data.ids.forEach((uid, i) => teams.set(uid, data.sides[i]))
+            bots = data.bots.map((id, i) => ({ id, side: data.sides[data.ids.length + i] }))
             refresh()
           }
           if (data.type === 'start' && from === room.hostId) begin(data)
@@ -400,7 +485,7 @@ export function installPK(h, app) {
     if (s.ids.some((uid) => s.results.get(uid) !== s.result)) return stop('结果不一致，未计胜场')
     s.done = true
     clearTimeout(s.timeout)
-    const win = s.winner === s.me,
+    const win = s.winner === s.team,
       draw = s.winner < 0
     let msg = '好友房不计入连胜榜'
     if (s.ranked) {
@@ -440,6 +525,7 @@ export function installPK(h, app) {
       map = (map + 1) % maps.length
       open()
     }
+    if (action === 'add' || /^(team|hero|kick)-/.test(action)) current?.editSeats(action)
     if (action === 'army') {
       army = (army + 1) % roomArmies.length
       open()

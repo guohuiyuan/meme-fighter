@@ -196,38 +196,64 @@ export function createScenario(
       : [first, second]
     if (!auto && !local && setup) {
       const plan = formation(setup)
-      for (let i = 2; i < plan.teams.length; i++) {
+      const slots = plan.sides.length
+      for (let i = 2; i < slots; i++) {
         const id = plan.captains[i]
-        ids.push(Number.isInteger(id) && roster[id] ? id : options[i - 2])
+        ids.push(Number.isInteger(id) && roster[id] ? id : options.find((n) => !ids.includes(n)))
+      }
+      if (plan.sides.some((side, i) => side !== i)) g.sides = plan.sides
+      if (setup.online) {
+        g.online = true
+        g.humans = Math.min(slots, setup.humans ?? slots)
       }
     }
     g.captains = ids.length
-    if (setup?.online && !auto && !local) g.online = true
     const inset = Math.min(255, Math.round((width * 245) / 920))
     const starts = auto
       ? [120, 800, 340, 580].map((x) => (x * width) / 920)
       : ids.length === 4
         ? [0.19, 0.81, 0.34, 0.66].map((x) => Math.round(width * x))
         : [inset, width - inset, width / 2]
-    g.fighters = ids.map((id, i) =>
-      fighter(
-        id,
-        i,
-        starts[i],
-        auto
-          ? [-64, 64, 77, -77][i]
-          : ids.length === 2
-            ? 0
-            : ids.length === 3
-              ? [-52, -52, 95][i]
-              : i < 2
-                ? -65
-                : 65,
-        i,
-        'hero',
-        roster[id].hp,
-      ),
-    )
+    if (g.sides) {
+      // Seat order is stable for input packets. Position by team, even with gaps in the colours.
+      const teams = [...new Set(g.sides)]
+      g.fighters = ids.map((id, i) => {
+        const side = g.sides[i],
+          team = teams.indexOf(side)
+        const rank = g.sides.slice(0, i).filter((t) => t === side).length
+        const size = g.sides.filter((t) => t === side).length
+        const base = teams.length > 2 ? width * (team < 2 ? 0.19 : 0.34) : inset
+        const span = Math.min(base - 47, (size - 1) * 32)
+        const offset = size === 1 ? 0 : span * (0.45 - rank / (size - 1))
+        const x = team % 2 ? width - base - offset : base + offset
+        const lane =
+          teams.length > 2
+            ? (team < 2 ? -65 : 65) + (((rank * 37) % 91) - 45)
+            : [0, -66, 66, -34, 34, -98, 98, -16, 16, -82, 82][rank]
+        const v = fighter(id, i, x, lane, side)
+        v.dir = team % 2 ? -1 : 1
+        return v
+      })
+    } else
+      g.fighters = ids.map((id, i) =>
+        fighter(
+          id,
+          i,
+          starts[i],
+          auto
+            ? [-64, 64, 77, -77][i]
+            : ids.length === 2
+              ? 0
+              : ids.length === 3
+                ? [-52, -52, 95][i]
+                : i < 2
+                  ? -65
+                  : 65,
+          i,
+          'hero',
+          roster[id].hp,
+        ),
+      )
   }
   if (!raid && !auto && !local) enlist(g, setup, fighter)
   return g
@@ -766,6 +792,18 @@ function status(g) {
         wave(g)
       }
     }
+  } else if (g.sides) {
+    if (!alive.some((f) => f.team !== alive[0].team)) return finish(g, alive[0]?.team ?? -1)
+    if (g.time !== 0) return
+    const total = [0, 0, 0, 0],
+      hp = [0, 0, 0, 0]
+    for (const [i, side] of g.sides.entries()) {
+      hp[side] += g.fighters[i].hp
+      total[side] += g.fighters[i].max
+    }
+    const scores = hp.map((v, i) => (total[i] ? v / total[i] : 0))
+    const best = Math.max(...scores)
+    finish(g, scores.filter((v) => Math.abs(v - best) < 1e-9).length === 1 ? scores.indexOf(best) : -1)
   } else if (alive.length <= 1 || g.time === 0) {
     const score = (f) => f.hp / f.max
     alive.sort((a, b) => score(b) - score(a))

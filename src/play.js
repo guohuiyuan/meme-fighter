@@ -5,7 +5,7 @@ import { adaptiveQuality } from './quality.js'
 import { comboReplay } from './training.js'
 import { measurements } from './measurements.js'
 import { arts } from './arts.js'
-import { roomArmies } from './troops.js'
+import { roomArmies, validSides } from './troops.js'
 import { adjust, openPlan, formationScreen } from './formation.js'
 import { mixer } from './audio.js'
 import { initProgress, settle, locked, redeem, canVerify, price, freePick, starter } from './progress.js'
@@ -180,14 +180,21 @@ export function play(h, images, playClip) {
       return
     }
     if (state.draft) {
+      if (state.draft.pick != null) return adjust(state.draft, key)
+      if (key === 'back' && state.draft.army) return adjust(state.draft, 'room')
       if (key === 'back') {
         state.draft = null
         cancel()
       } else if (key === 'fight') {
+        if (!validSides(state.draft.sides)) {
+          state.draft.army = false
+          return
+        }
         if (state.draft.difficulty !== state.difficulty) {
           state.difficulty = state.draft.difficulty
           h.save?.('difficulty')
         }
+        state.second = state.draft.captains[1]
         state.plan = state.draft
         state.draft = null
         start(false)
@@ -320,7 +327,13 @@ export function play(h, images, playClip) {
       return
     }
     if (state.draft) {
+      if (state.draft.pick != null) {
+        if (code === 'Escape' || code === 'Backspace') act('discard')
+        return
+      }
       const key = {
+        KeyR: 'add',
+        KeyB: state.draft.army ? 'room' : 'army',
         Enter: 'fight',
         Escape: 'back',
         Backspace: 'back',
@@ -476,13 +489,20 @@ export function play(h, images, playClip) {
               : menu(h, state, images, now, false, touches.values().next().value?.key)
   }
   return {
-    online(ids, me, seed, map, army) {
+    online(ids, me, seed, map, army, sides = ids.map((_, i) => i), bots = []) {
       editor = null
       cancel()
       pause = false
       remain = 0
-      const setup = { online: true, map, captains: ids, teams: ids.map(() => roomArmies[army]) }
-      const g = match(ids[0], ids[1], false, seed, false, false, 2, setup)
+      const setup = {
+        online: true,
+        humans: ids.length,
+        map,
+        sides,
+        captains: [...ids, ...bots],
+        teams: Array(Math.max(...sides) + 1).fill(roomArmies[army]),
+      }
+      const g = match(ids[0], setup.captains[1], false, seed, false, false, 2, setup)
       g.me = me
       state.battle = g
     },
