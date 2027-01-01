@@ -2,7 +2,7 @@ import { engineWorld } from '../src/duel.js'
 import { match, step } from '../src/combat.js'
 for (const mode of ['auto', 'duel', 'held']) {
   let t = 0,
-    min = 100,
+    min = Infinity,
     wins = Array(20).fill(0),
     playerWins = 0,
     short = 0
@@ -14,7 +14,7 @@ for (const mode of ['auto', 'duel', 'held']) {
       f.human = false
       f.ai = new world.fighters[1].ai.constructor(f, 2)
     }
-    while (!g.end)
+    while (!g.end && g.tick < 36000)
       step(
         g,
         1 / 60,
@@ -27,9 +27,10 @@ for (const mode of ['auto', 'duel', 'held']) {
             }
           : {},
       )
-    t += (mode === 'auto' ? 45 : 60) - g.time
-    min = Math.min(min, (mode === 'auto' ? 45 : 60) - g.time)
-    if (g.time > 30) short++
+    if (!g.end) throw new Error('No knockout after 10 minutes, mode ' + mode + ', seed ' + (i + 1))
+    t += g.elapsed
+    min = Math.min(min, g.elapsed)
+    if (g.elapsed < 30) short++
     if (g.winner === 0) playerWins++
     if (g.winner >= 0) wins[g.fighters[g.winner].id]++
   }

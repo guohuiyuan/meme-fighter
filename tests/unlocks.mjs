@@ -61,7 +61,7 @@ try {
       const s = testArena.h.store
       return [s.first, s.locked, s.difficulty]
     }),
-    [0, 3, 4],
+    [16, 3, 4],
   )
   assert.match(await page.evaluate(() => testArena.h.store.notice), /还需关注/)
   await page.evaluate(() => {
@@ -75,11 +75,17 @@ try {
     assert.equal(await page.evaluate(() => testArena.h.store.first), id)
   }
   await snap('verified')
+  assert.deepEqual(
+    await page.evaluate(() => {
+      const { points, owned, claimed } = testArena.h.store
+      return [points, owned, claimed]
+    }),
+    [0, [], []],
+  )
   await tap('next')
   await tap('id19')
-  await tap('next')
-  await tap('id0')
   await tap('start')
+  await tap('fight')
   await ready('pause')
   await page.waitForFunction(() => window.track?.loop && !track.paused && track.currentTime > 0.12)
   assert.equal(await page.evaluate(() => testArena.h.store.battle.difficulty), 4)
@@ -99,10 +105,11 @@ try {
   assert.deepEqual(await page.evaluate(() => [track.paused, testArena.h.store.points]), [true, 0])
   for (let i = 0; i <= 2; i++) {
     await tap('start')
+    await tap('fight')
     await ready('pause')
     if (i) await page.keyboard.press('j')
     await page.evaluate(() => {
-      for (let n = 0; n <= 3601; n++) testArena.app.update(1 / 60)
+      for (let n = 0; n < 36000 && !testArena.h.store.battle.end; n++) testArena.app.update(1 / 60)
     })
     await ready('home')
     assert.deepEqual(await page.evaluate(() => [testArena.h.store.points, track.paused]), [i, true])
@@ -114,22 +121,31 @@ try {
   await tap('back')
   await tap('next')
   await tap('id5')
+  await ready('claim')
+  await tap('back')
+  await tap('next')
+  await tap('next')
+  await tap('id19')
   await snap('unlocked')
   assert.deepEqual(
     await page.evaluate(() => {
       const s = testArena.h.store
       return [s.first, s.points, s.difficulty, s.musicOff]
     }),
-    [5, 2, 4, false],
+    [19, 2, 4, false],
   )
   await tap('start')
+  await tap('fight')
   await ready('pause')
   await page.waitForFunction(() => window.track?.currentTime > 0.1)
-  assert.equal(await page.evaluate(() => testArena.h.store.battle.fighters[0].id), 5)
+  assert.equal(await page.evaluate(() => testArena.h.store.battle.fighters[0].id), 19)
   await page.reload()
   await tap('cpu')
   await tap('id3')
-  await tap('id0')
+  await tap('next')
+  await tap('next')
+  await tap('next')
+  await tap('id16')
   await ready('check')
   await tap('back')
   await page.keyboard.press('z')
@@ -139,7 +155,7 @@ try {
       const s = testArena.h.store
       return [s.first, s.second, s.locked, !!s.battle]
     }),
-    [0, 3, 3, false],
+    [16, 3, 3, false],
   )
   await page.evaluate(() => {
     window.toy = { getAuthorRelation: async () => ({ status: 'ok', data: { isFollowing: true } }) }
@@ -151,7 +167,7 @@ try {
       const g = testArena.h.store.battle
       return [g.local, ...g.fighters.map((f) => f.id)]
     }),
-    [true, 0, 3],
+    [true, 16, 3],
   )
   assert.deepEqual(errors, [])
   console.log(

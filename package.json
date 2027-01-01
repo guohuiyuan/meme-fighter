@@ -1,9 +1,9 @@
 {
   "name": "meme-fighter",
   "version": "1.0.0",
-  "description": "万梗大乱斗（Meme Fighter）是一款面向 B 站 Toy 和抖音小站的轻量 HTML5 格斗游戏。20 名 AI 娘、64 个招式，支持人机对战、同机双人和四人 AI 乱斗，使用 Phaser 3 与 Canvas 2D。",
+  "description": "万梗大乱斗（Meme Fighter）是一款面向 B 站 Toy 和抖音小站的轻量 HTML5 格斗游戏。20 名 AI 娘、65 个招式，支持人机对战、同机双人和四人 AI 乱斗，使用 Phaser 3 与 Canvas 2D。",
   "scripts": {
-    "test": "node --test tests/duel.test.js",
+    "test": "node --test tests/duel.test.js tests/rooms.test.js tests/signatures.test.js",
     "test:combat": "node --test tests/duel.test.js",
     "build": "node scripts/build.mjs",
     "e2e": "node tests/browser.mjs",

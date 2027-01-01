@@ -1,6 +1,7 @@
 import { initProgress, restore, snapshot } from './src/progress.js'
 export function archive(s, api) {
   initProgress(s)
+  s.loadingProgress = true
   const changed = new Set()
   let loaded = false,
     reading = false,
@@ -48,6 +49,7 @@ export function archive(s, api) {
       if (!r.ok || typeof r.exist !== 'boolean') throw r
       if (r.exist) restore(s, r.archive, changed)
       loaded = true
+      s.loadingProgress = false
       s.saveFailed = false
       flush()
     } catch (e) {

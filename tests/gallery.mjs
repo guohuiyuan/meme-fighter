@@ -2,6 +2,8 @@ import { chromium } from 'playwright-core'
 import { serve } from '../scripts/serve.mjs'
 import { frames } from '../src/atlas.js'
 import { codes } from '../src/catalog.js'
+import { match } from '../src/combat.js'
+import { rank } from '../src/models.js'
 import assert from 'node:assert/strict'
 import fs from 'node:fs'
 const server = serve('.probe/test/bilibili', 0)
@@ -18,7 +20,12 @@ try {
   await page.goto('http://127.0.0.1:' + server.address().port + '/toy/meme-fighter/')
   await page.waitForFunction(() => window.testArena?.app.zones.length > 4)
   await page.evaluate(() => {
-    testArena.h.store.verified = true
+    testArena.h.store.owned = Array.from({ length: 20 }, (_, i) => i)
+    const original = CanvasRenderingContext2D.prototype.fillText
+    CanvasRenderingContext2D.prototype.fillText = function (text, ...args) {
+      if (String(text).includes('  ·  生命 ')) window.gradeText = text
+      return original.call(this, text, ...args)
+    }
   })
   const wait = async (key) =>
     page.waitForFunction((k) => testArena.app.zones.some((z) => z.key === k) && testArena.h.sync(), key, {
@@ -49,11 +56,23 @@ try {
     await wait('start')
     assert.equal(await page.evaluate(() => testArena.h.store.first), id)
     if (id % 5 === 0) await snap('menu' + id)
+    await page.evaluate(() => {
+      window.gradeText = ''
+    })
+    await press('help')
+    await page.waitForFunction(() => window.gradeText, null, { timeout: 3000 })
+    const badge = await page.evaluate(() => window.gradeText)
+    assert.ok(badge.startsWith(rank(id) + '  ·  生命 1500  ·  MP 600'), badge)
+    await press('resume')
+    await wait('start')
     await page.keyboard.press('z')
     await wait('pause')
+    const actual = await page.evaluate(() => testArena.h.store.battle.fighters.map((f) => [f.id, f.max]))
+    const expected = match(id, other).fighters.map((f) => [f.id, f.max])
+    assert.deepEqual(actual, expected, 'packaged hero HP differs from simulation')
     await snap(codes[id])
     await page.keyboard.press('d')
-    await page.keyboard.press('o')
+    await page.keyboard.press('u')
     await page.waitForFunction(() => testArena.h.store.battle.fighters[0].action === 'skill', null, {
       timeout: 1800,
     })
@@ -61,7 +80,7 @@ try {
     await press('home')
   }
   assert.deepEqual(errors, [])
-  console.log('All available portraits, local duels and signature actions passed')
+  console.log('All available portraits, grades, common stats, local duels and signature actions passed')
 } finally {
   await browser.close()
   server.close()

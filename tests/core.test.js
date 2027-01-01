@@ -45,7 +45,7 @@ test('第三段上挑可跳跃取消，空中追击击落后起身', () => {
   assert.equal(bot.y, 0)
 })
 test('选择对手会交换，五个斗士均可开局', () => {
-  const s = { first: 0, second: 1 }
+  const s = { first: 0, second: 1, owned: [0, 1, 2, 3, 4] }
   for (const id of [1, 2, 3, 4, 0]) {
     select(s, 'id' + id)
     assert.equal(s.first, id)
@@ -73,7 +73,8 @@ test('防御减伤且无硬直，跳跃后落回地面', () => {
   assert.equal(me.y, 0)
 })
 test('五种技能命中、冷却、必杀门槛、无重复扣费', () => {
-  for (const r of roster) {
+  // The archived engine only defines five cooldown skills. The current roster uses MP.
+  for (const r of roster.filter((r) => r.cd)) {
     const g = close(roster.indexOf(r)),
       [me, bot] = g.fighters
     run(g, 2, { ult: true })
@@ -107,16 +108,17 @@ test('击倒与时间到均结算，平局不偏袒先手', () => {
   run(low, 2, {})
   assert.equal(low.winner, 1)
 })
-test('四人混战重生，45秒结算，击倒数优先', () => {
+test('四人混战淘汰后不复活，最后存活者获胜', () => {
   const g = match(1, 0, true, 3981)
   assert.equal(new Set(g.fighters.map((f) => f.id)).size, 4)
+  for (const f of g.fighters) f.brain.next = 100
   g.fighters[3].hp = 0
   run(g, 110, {})
-  assert.ok(g.fighters[3].hp > 0)
-  run(g, 2595, {})
+  assert.equal(g.fighters[3].hp, 0)
+  g.fighters[0].hp = g.fighters[1].hp = 0
+  run(g, 1, {})
   assert.ok(g.end)
-  assert.ok(g.fighters.every((f) => f.damage > 0))
-  assert.equal(g.fighters[g.winner].kills, Math.max(...g.fighters.map((f) => f.kills)))
+  assert.equal(g.winner, 2)
 })
 test('宿主屏蔽区域排除点赞和评论，切换不同左右留白', () => {
   for (const left of [0, 605]) {

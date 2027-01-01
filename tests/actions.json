@@ -17,10 +17,10 @@
     },
     {
       "id": "pick",
-      "name": "换成千问",
+      "name": "换成冬装鲸",
       "scene": "detail",
       "canvas_point": {
-        "x": 0.5,
+        "x": 0.645,
         "y": 0.728
       },
       "gesture": {
@@ -37,8 +37,29 @@
       }
     },
     {
+      "id": "claim",
+      "name": "确认免费自选冬装鲸",
+      "scene": "detail",
+      "canvas_point": {
+        "x": 0.66,
+        "y": 0.594
+      },
+      "gesture": {
+        "type": "tap"
+      },
+      "expect": {
+        "region_change": {
+          "x": 0.25,
+          "y": 0.42,
+          "width": 0.45,
+          "height": 0.17,
+          "min_fraction": 0.2
+        }
+      }
+    },
+    {
       "id": "play",
-      "name": "进入人机对战",
+      "name": "进入人机布阵",
       "scene": "detail",
       "canvas_point": {
         "x": 0.32,
@@ -58,8 +79,29 @@
       }
     },
     {
+      "id": "fight",
+      "name": "开战",
+      "scene": "detail",
+      "canvas_point": {
+        "x": 0.64,
+        "y": 0.871
+      },
+      "gesture": {
+        "type": "tap"
+      },
+      "expect": {
+        "region_change": {
+          "x": 0.22,
+          "y": 0.25,
+          "width": 0.56,
+          "height": 0.46,
+          "min_fraction": 0.4
+        }
+      }
+    },
+    {
       "id": "skill",
-      "name": "释放追问弹幕",
+      "name": "释放冬眠泡泡",
       "scene": "detail",
       "canvas_point": {
         "x": 0.55,

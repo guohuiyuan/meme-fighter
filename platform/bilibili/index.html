@@ -4,7 +4,24 @@
 <link rel="icon" href="data:,"><title>万梗大乱斗</title>
 <style>
 @font-face{font-family:Arena;src:url('./FONT') format('truetype');font-weight:900;font-display:swap}
-html,body{margin:0;width:100%;height:100%;overflow:hidden;background:#110f24}
+html,body{margin:0;width:100%;height:100%;overflow:hidden;background:#211c18}
 canvas{display:block;touch-action:none;user-select:none;-webkit-user-select:none}
+#pk:not([hidden]){position:fixed;inset:0;z-index:5;display:flex;overflow:auto;overscroll-behavior:contain;padding:max(12px,env(safe-area-inset-top)) max(6vw,env(safe-area-inset-right)) max(28px,env(safe-area-inset-bottom)) max(4vw,env(safe-area-inset-left));background:linear-gradient(125deg,#142f25fa,#251f18f2 50%,#642619f5);font:900 clamp(13px,2.5vmin,19px) Arena,system-ui,sans-serif;color:#fff;text-align:center}
+.pk-card{margin:auto;width:min(100%,580px);padding:1em;background:#25211c;border:2px solid #ab8757;border-radius:17px;box-shadow:0 9px #140f0a;box-sizing:border-box}
+.pk-card h2{margin:0 0 .45em;color:#ffcc46;font-size:1.85em;transform:skew(-6deg)}
+.pk-card>div{display:flex;gap:8px;justify-content:center}
+.pk-card button,.pk-card input{box-sizing:border-box;flex:1;min-width:0;font:inherit;font-size:1.1em;color:white;border:1px solid #ffffff55;border-radius:9px;margin:5px 0;padding:.67em .32em;background:#554738;box-shadow:0 4px #17120d;cursor:pointer}
+.pk-card button:active{transform:translateY(3px)}
+.pk-card input{background:#16130e;text-align:center;user-select:text}
+.pk-card [data-act=create]{flex:2}
+.pk-card p{margin:.85em 0;color:#e0d2b9}
+.pk-card .hot{background:#ffcc46;color:#201a14}
+.pk-card .jade{background:#1a684e}
+.pk-card .warning{color:#ff9b88}
+.pk-card ol{margin:.5em 0;padding:0}
+.pk-card li{display:flex;gap:1em;align-items:center;padding:.6em .9em;border-bottom:1px solid #514637}
+.pk-card li b{color:#ffe361;width:2em}
+.pk-card li span{flex:1;text-align:left;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.pk-card li strong{color:#85e5a6}
 #insets{position:absolute;pointer-events:none;padding:env(safe-area-inset-top) env(safe-area-inset-right) env(safe-area-inset-bottom) env(safe-area-inset-left)}
 </style></head><body><div id="insets"></div><script src="./ENGINE"></script><script src="./APP"></script></body></html>

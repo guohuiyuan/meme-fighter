@@ -1,7 +1,7 @@
-// Offline, deterministic percussive effects. No live synthesis or network.
+// Legacy synthesis for comparison only. Never overwrite the mastered combat clips.
 import { execFileSync } from 'node:child_process'
 import fs from 'node:fs'
-fs.mkdirSync('sounds', { recursive: true })
+fs.mkdirSync('.cache/legacy-sfx', { recursive: true })
 let seed = 1
 for (const [id, length, start, end, noise] of [
   ['pick', 0.105, 930, 425, 0.05],
@@ -77,7 +77,7 @@ for (const [id, length, start, end, noise] of [
       'pipe:0',
       '-b:a',
       '96k',
-      'sounds/' + id + '.mp3',
+      '.cache/legacy-sfx/' + id + '.mp3',
     ],
     { input: samples },
   )

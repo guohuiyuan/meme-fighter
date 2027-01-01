@@ -1,8 +1,8 @@
-export const ink = '#110f24',
-  gold = '#ffdd24',
-  white = '#fffaf2',
-  blue = '#35eaff',
-  pink = '#ff466e'
+export const ink = '#211c18',
+  gold = '#ffcc46',
+  white = '#fff9ea',
+  jade = '#74e7ae',
+  coral = '#ff7960'
 export function pen(h) {
   const c = h.ctx
   function rect(x, y, w, d, col) {
@@ -46,8 +46,10 @@ export function pen(h) {
     c.font = '900 ' + n + 'px ' + h.font
     c.textAlign = align
     c.textBaseline = 'middle'
-    const ratio = Math.min(1, max / Math.max(1, c.measureText(String(s)).width))
-    c.scale(ratio, ratio)
+    if (max < 1e4) {
+      const ratio = Math.min(1, max / Math.max(1, c.measureText(String(s)).width))
+      if (ratio < 1) c.scale(ratio, ratio)
+    }
     if (border) {
       c.lineJoin = 'round'
       c.strokeStyle = stroke
@@ -138,7 +140,7 @@ export function button(p, z, text, color, icon, pressed = false) {
   p.bar(x, y + 7, w - 14, h - 6, ink, 8, 5)
   p.bar(x, cy, w - 14, h - 7, color, 8, 5)
   p.bar(x, cy - h * 0.5 + 8, w - 21, 4, '#ffffff70', 1)
-  p.bar(x - 1, cy + h * 0.5 - 10, w - 19, 7, '#130a352d', 1)
+  p.bar(x - 1, cy + h * 0.5 - 10, w - 19, 7, '#2916072d', 1)
   const size = Math.min(h * 0.45, w / (text.length + 2.48))
   if (icon) p.icon(icon, x - (text.length * 0.46 + 0.21) * size, cy, size * 1.02, fg)
   p.txt(text, x + (icon ? size * 0.72 : 0), cy - 1, size, fg, 1.3, 0.12, fg)

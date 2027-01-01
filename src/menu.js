@@ -1,8 +1,8 @@
 import { rank } from './models.js'
-import { levels, winPoints, locked } from './progress.js'
+import { levels, winPoints, locked, price, canVerify, gifts, freePick } from './progress.js'
 import { pageSize, groups, compact } from './catalog.js'
-import { arts, mana } from './arts.js'
-import { ink, gold, white, pink, blue, pen, region, button } from './paint.js'
+import { tips } from './finishers.js'
+import { ink, gold, white, coral, jade, pen, region, button } from './paint.js'
 import { roster } from './combat.js'
 
 export function title(p, x, y, size) {
@@ -19,7 +19,7 @@ export function title(p, x, y, size) {
     const px = (i - 2) * 78,
       s = '万梗大乱斗'[i]
     txt(s, px, 7, 82, ink, 16, 0.18)
-    txt(s, px, 3, 82, i < 2 ? '#359cfa' : '#ed5621', 7, 0.18)
+    txt(s, px, 3, 82, i < 2 ? '#218767' : '#d14420', 7, 0.18)
     txt(s, px, -5, 82, i < 2 ? white : gold, 2, 0.18, i < 2 ? white : gold)
   }
   c.restore()
@@ -42,7 +42,7 @@ function rays(p, x, y, w, h, flip) {
         w * 3 * Math.cos(a + s),
         w * 3 * Math.sin(a + s),
       ],
-      i % 3 === 0 ? '#ffffff2b' : '#20114d18',
+      i % 3 === 0 ? '#ffffff2b' : '#36190818',
     )
   }
   for (let j = -10; j < 11; j++) {
@@ -64,7 +64,7 @@ function dots(p, x, y, w, h, r = 4) {
       p.c.arc(xx, yy, radius, 0, Math.PI * 2)
     }
   }
-  p.c.fillStyle = '#1a0b523d'
+  p.c.fillStyle = '#3618093d'
   p.c.fill()
 }
 export function portrait(p, img, id, x, y, ht, flip = false, limit = ht, card = 0) {
@@ -130,8 +130,8 @@ export function menu(h, state, images, now, feed = false, pressed = '') {
     0,
   ]
   c.save()
-  rect(0, 0, w, H, p.gradient(w, 0, w * 0.5, cut * 0.5, '#ff1753', '#ff805a'))
-  poly(split, p.gradient(0, 0, w * 0.5, cut * 0.5, '#0755ed', '#14edff'))
+  rect(0, 0, w, H, p.gradient(w, 0, w * 0.5, cut * 0.5, '#b43220', '#ffaf68'))
+  poly(split, p.gradient(0, 0, w * 0.5, cut * 0.5, '#15543f', '#80c99a'))
   for (const flip of [true, false]) rays(p, w / 2, cut * 0.58, w, H, flip)
   dots(p, 0, 0, w, cut * 0.8, 5)
   for (let j = 0; j < 6; j += 2) {
@@ -162,13 +162,13 @@ export function menu(h, state, images, now, feed = false, pressed = '') {
     c.rotate(-0.04)
     if (!feed) zones.push(region(i ? 'cpu' : 'player', xx, ly, width, labelH * 1.15))
     bar(0, 0, width, labelH, ink, labelH * 0.12, !feed && i === Number(!!state.editEnemy) ? 4 : 0, gold)
-    bar(0, -labelH * 0.5, width, 5, i ? pink : blue, 0)
+    bar(0, -labelH * 0.5, width, 5, i ? coral : jade, 0)
     if (!feed && i !== Number(!!state.editEnemy)) {
-      bar(width * 0.32, -labelH * 0.59, width * 0.32, labelH * 0.33, ink, 4, 2, i ? pink : blue)
+      bar(width * 0.32, -labelH * 0.59, width * 0.32, labelH * 0.33, ink, 4, 2, i ? coral : jade)
       txt(i ? '换对手' : '换自己', width * 0.32, -labelH * 0.6, labelH * 0.21, white, 0, 0.06)
     }
     const badge = i ? 'CPU' : '1P',
-      col = i ? pink : blue
+      col = i ? coral : jade
     bar(-width * 0.324, -labelH * 0.18, width * 0.265, labelH * 0.46, col, 5)
     txt(badge, -width * 0.324, -labelH * 0.19, labelH * 0.29, ink, 1, 0.14, ink, 'center', width * 0.23)
     txt(r.name, width * 0.14, -labelH * 0.2, labelH * 0.38, white, 1, 0.09, white, 'center', width * 0.61)
@@ -191,10 +191,10 @@ export function menu(h, state, images, now, feed = false, pressed = '') {
   c.restore()
   rect(0, cut, w, H - cut, ink)
   c.save()
-  for (let j = -H; j < w + H; j += 40) bar(j, cut + (H - cut) / 2, 13, H - cut, '#201e38', 0.26 * (H - cut))
+  for (let j = -H; j < w + H; j += 40) bar(j, cut + (H - cut) / 2, 13, H - cut, '#2c2621', 0.26 * (H - cut))
   c.restore()
   rect(0, cut - 4, w, 9, ink)
-  rect(0, cut + 5, w, 3, '#565372')
+  rect(0, cut + 5, w, 3, '#76604b')
   if (feed) {
     const z = region('enter', x, b.bottom - 40 - 55, Math.min(454, bw - 18), 110)
     button(p, z, state.battle ? '继续对战' : '上场开打', gold, 'fist', pressed === 'enter')
@@ -229,12 +229,12 @@ export function menu(h, state, images, now, feed = false, pressed = '') {
       px = x + (slot - 2) * cell,
       r = roster[i],
       sel = ids.indexOf(i),
-      color = sel < 0 ? '#5c597a' : sel ? pink : blue
+      color = sel < 0 ? '#877564' : sel ? coral : jade
     const py = rowY + (pressed === 'id' + i ? 4 : 0)
     c.save()
     c.translate(px, py)
     const sk = Math.min(13, cardH * 0.077)
-    bar(0, 4, cardW, cardH, '#030313', sk, 6)
+    bar(0, 4, cardW, cardH, '#130e0a', sk, 6)
     bar(0, 0, cardW, cardH, r.ink, sk, sel < 0 ? 4 : 8, color)
     c.save()
     bar(0, -cardH * 0.16, cardW - 5, cardH * 0.53, r.color, sk * 0.55)
@@ -249,7 +249,7 @@ export function menu(h, state, images, now, feed = false, pressed = '') {
       cardH * 0.816,
       cardW - sk * 1.48,
     )
-    bar(-sk * 0.8, cardH * 0.39, cardW - 2, cardH * 0.215, '#100e24fb', sk * 0.2)
+    bar(-sk * 0.8, cardH * 0.39, cardW - 2, cardH * 0.215, '#251c16fb', sk * 0.2)
     txt(
       r.name,
       -sk,
@@ -264,29 +264,54 @@ export function menu(h, state, images, now, feed = false, pressed = '') {
     )
     c.restore()
     const badge = rank(i),
-      grade = badge === 'SS' ? gold : badge === 'S' ? '#ff86cc' : badge === 'A' ? blue : white
+      grade = badge === 'SS' ? gold : badge === 'S' ? '#ff977e' : badge === 'A' ? jade : white
     const sz = Math.min(21, cardW * 0.205)
     bar(cardW * 0.33, -cardH * 0.405, sz * 1.53, sz * 1.27, ink, 2)
     txt(badge, cardW * 0.33, -cardH * 0.405, sz, grade, 0, 0.09)
     if (locked(state, i) && !state.editEnemy) {
-      bar(0, -cardH * 0.103, cardW - 4, cardH * 0.768, '#100d255a', sk * 0.76)
-      bar(0, 0, cardW * 0.95, cardH * 0.25, ink, 3)
+      const gift = freePick(state, i) && !state.loadingProgress
+      if (!gift) bar(0, -cardH * 0.103, cardW - 4, cardH * 0.768, '#2218105a', sk * 0.76)
+      bar(0, cardH * 0.14, cardW * 0.95, cardH * 0.23, gift ? '#106045' : ink, 3)
       const n = Math.min(cardH * 0.18, cardW * 0.2)
-      const ax = -cardW * 0.28
-      disc(ax, -n * 0.16, n * 0.31, ink, 2, gold)
-      rect(ax - n * 0.45, -n * 0.08, n * 0.9, n * 0.61, gold)
-      txt('Q版', cardW * 0.1, 0, n, gold, 0, 0.05, ink, 'center', cardW * 0.56)
+      const ax = -cardW * 0.28,
+        by = cardH * 0.14
+      if (!gift) {
+        disc(ax, by - n * 0.16, n * 0.31, ink, 2, gold)
+        rect(ax - n * 0.45, by - n * 0.08, n * 0.9, n * 0.61, gold)
+      }
+      txt(
+        gift ? '免费自选' : price(i) + '分',
+        gift ? 0 : cardW * 0.1,
+        by,
+        n,
+        gift ? white : gold,
+        0,
+        0.05,
+        ink,
+        'center',
+        cardW * (gift ? 0.84 : 0.56),
+      )
     }
     if (sel >= 0) {
-      bar(-cardW * 0.5 + 31 + sk, -cardH * 0.5 + 9, 60, 32, color, 5, 3)
-      txt(sel ? 'CPU' : '1P', -cardW * 0.5 + 31 + sk, -cardH * 0.5 + 8, 20, ink, 1, 0.12)
+      const tagW = Math.min(60, cardW * 0.54)
+      const tagX = -cardW * 0.5 + sk + tagW / 2
+      bar(tagX, -cardH * 0.5 + 9, tagW, 32, color, 4, 3)
+      txt(sel ? 'CPU' : '1P', tagX, -cardH * 0.5 + 8, 20, ink, 1, 0.12, ink, 'center', tagW * 0.88)
     }
     c.restore()
     zones.push(region('id' + i, px, rowY, cell - 3, zHeight))
   }
   const gap = rowY - cardH * 0.5 - cut
   const gy = cut + gap * 0.56
-  const info = (state.editEnemy ? '选择对手' : '选择斗士') + '  ' + (page + 1) + '/4    ' + groups[page]
+  const remaining = gifts.filter((t) => !state.claimed.includes(t))
+  const label = state.editEnemy
+    ? '选择对手'
+    : state.loadingProgress
+      ? '读取存档'
+      : remaining.length
+        ? remaining.join(' / ') + (remaining.length > 1 ? ' 各选一名' : ' 任选一名')
+        : '选择斗士'
+  const info = label + '  ' + (page + 1) + '/4    ' + groups[page]
   const progress =
     (state.saveFailed ? '暂存  ' : '胜 +' + winPoints[state.difficulty] + '   ') + '积分 ' + state.points
   const scale = Math.min(25, Math.max(17, gap * 0.57))
@@ -297,14 +322,13 @@ export function menu(h, state, images, now, feed = false, pressed = '') {
   const gapTop = rowY + cardH * 0.5,
     free = btnY - bhit / 2 - gapTop
   if (free > 43) {
-    const focus = state.editEnemy ? state.second : state.first,
-      chosen = roster[focus]
+    const focus = state.editEnemy ? state.second : state.first
     txt(
-      'MP ' + mana[focus] + '    /    ' + arts[focus].length + ' 招    /    必杀 ' + chosen.ult,
+      tips[focus],
       x,
       gapTop + free * 0.49,
       Math.min(23, free * 0.52),
-      '#e3dffa',
+      gold,
       0,
       0.02,
       ink,
@@ -312,12 +336,18 @@ export function menu(h, state, images, now, feed = false, pressed = '') {
       bw * 0.95,
     )
   }
-  const left = region('start', x - btnW * 0.292, btnY, btnW * 0.399, bhit)
-  const duel = region('help', x + btnW * 0.052, btnY, btnW * 0.25, bhit)
-  const right = region('auto', x + btnW * 0.346, btnY, btnW * 0.29, bhit)
+  const pk = !!h.pk
+  const left = region('start', x - btnW * (pk ? 0.352 : 0.292), btnY, btnW * (pk ? 0.286 : 0.399), bhit)
+  const duel = region('help', x + btnW * (pk ? 0.391 : 0.052), btnY, btnW * (pk ? 0.196 : 0.25), bhit)
+  const right = region('auto', x + btnW * (pk ? 0.166 : 0.346), btnY, btnW * (pk ? 0.232 : 0.29), bhit)
+  if (pk) {
+    const z = region('pk', x - btnW * 0.078, btnY, btnW * 0.245, bhit)
+    button(p, z, '联机 PK', '#bc4028', null, pressed === 'pk')
+    zones.push(z)
+  }
   button(p, left, '人机对战', gold, 'fist', pressed === 'start')
-  button(p, duel, '出招表', '#1466c7', null, pressed === 'help')
-  button(p, right, 'AI 乱斗', '#7350e9', null, pressed === 'auto')
+  button(p, duel, '出招表', '#665143', null, pressed === 'help')
+  button(p, right, 'AI 乱斗', '#237053', null, pressed === 'auto')
   zones.push(left, duel, right)
   if (h.platform === 'toy' && wide && bw > 1190)
     txt(
@@ -333,60 +363,103 @@ export function menu(h, state, images, now, feed = false, pressed = '') {
       Math.min(160, bw * 0.5 - btnW * 0.5 - 18),
     )
   if (state.locked != null) {
-    const W = Math.min(bw * 0.95, 620),
-      Hbox = Math.min(440, bh * 0.8),
+    const id = state.locked,
+      r = roster[id],
+      cost = price(id)
+    const W = Math.min(bw * 0.94, 720),
+      Hbox = Math.min(460, bh * 0.89, W * 0.84),
       mid = top + bh / 2
-    const triple = state.gate === 'triple'
-    rect(0, 0, w, H, '#07051bbf')
+    const left = x - W / 2,
+      side = Math.min(W * 0.29, Hbox * 0.45)
+    const infoX = x + side / 2,
+      infoW = W - side - 52
+    const follow = canVerify(state, id),
+      triple = state.gate === 'triple'
+    const missing = cost - state.points
+    const wait = state.loadingProgress
+    const owned = !locked(state, id)
+    const gift = !wait && !owned && freePick(state, id)
+    const hint = wait
+      ? state.saveFailed
+        ? '存档读取失败，请稍后重试'
+        : '正在读取存档…'
+      : owned
+        ? '已解锁，可以上场'
+        : gift
+          ? '仅有一次，确认后不可更换'
+          : missing > 0
+            ? '还差 ' +
+              missing +
+              ' 分  ·  ' +
+              levels[state.difficulty] +
+              '人机胜一局 +' +
+              winPoints[state.difficulty]
+            : '兑换后剩余 ' + -missing + ' 分'
+    rect(0, 0, w, H, '#1c1009cf')
     bar(x, mid, W, Hbox, ink, 8, 4, gold)
-    txt('解锁 Q 版斗士', x, mid - Hbox * 0.32, Math.min(44, Hbox * 0.114), gold, 1, 0.1)
-    txt(
-      '冬装鲸  /  小白龙  /  工牌鲸',
-      x,
-      mid - Hbox * 0.157,
-      Math.min(29, Hbox * 0.078),
-      white,
-      0,
-      0,
-      ink,
-      'center',
-      W * 0.93,
+    const faceX = left + side / 2 + 25,
+      faceY = mid - Hbox * 0.17
+    bar(faceX, faceY, side, side, r.ink, 4, 3, r.color)
+    portrait(p, images[id], id, faceX, faceY - side * 0.49, side, false, side * 0.98, side - 6)
+    const line = (text, at, size, color) =>
+      txt(
+        text,
+        infoX,
+        mid + Hbox * at,
+        Math.min(size * Hbox, W * 0.075),
+        color,
+        0,
+        0.06,
+        ink,
+        'center',
+        infoW,
+      )
+    line(rank(id) + '  ' + r.name, -0.34, 0.11, white)
+    line(
+      gift
+        ? rank(id) + ' 级免费自选'
+        : owned
+          ? '已拥有'
+          : '兑换 ' + cost + ' 分    持有 ' + state.points + ' 分',
+      -0.17,
+      0.078,
+      gold,
     )
-    txt(
-      triple ? '关注作者并三连 ' + state.video : '关注本作 UP 主后，回来检测',
-      x,
-      mid,
-      Math.min(28, Hbox * 0.072),
-      blue,
-      0,
-      0,
-      ink,
-      'center',
-      W * 0.91,
-    )
-    txt(
-      state.notice || '一次检测，三人同时解锁',
-      x,
-      mid + Hbox * 0.13,
-      Math.min(25, Hbox * 0.068),
-      white,
-      0,
-      0,
-      ink,
-      'center',
-      W * 0.9,
-    )
-    const back = region('back', x - W * 0.244, mid + Hbox * 0.33, W * 0.39, Hbox * 0.209)
-    const check = region('check', x + W * 0.204, mid + Hbox * 0.33, W * 0.48, Hbox * 0.209)
-    button(p, back, '返回', '#654abb')
-    button(p, check, state.checking ? '检测中' : '检测解锁', gold)
-    return [back, check]
+    line(hint, -0.024, 0.063, gift || missing > 0 ? white : jade)
+    const note =
+      state.notice ||
+      (follow
+        ? (triple ? '关注并三连 ' + state.video : '关注本作 UP 主') + '  ·  本次免费用三名 Q 版'
+        : tips[id])
+    txt(note, x, mid + Hbox * 0.135, Math.min(26, Hbox * 0.068), jade, 0, 0, ink, 'center', W * 0.92)
+    const row = mid + Hbox * 0.336,
+      height = Hbox * 0.216
+    const back = region('back', x - W * (follow ? 0.34 : 0.25), row, W * (follow ? 0.25 : 0.4), height)
+    button(p, back, '返回', '#635042')
+    const actions = [back]
+    if (follow) {
+      const check = region('check', x - W * 0.05, row, W * 0.32, height)
+      button(p, check, state.checking ? '检测中' : triple ? '检测三连' : '检测关注', '#237053')
+      actions.push(check)
+    }
+    const action = wait ? 'retry' : owned ? 'use' : gift ? 'claim' : missing > 0 ? 'earn' : 'redeem'
+    const buy = region(action, x + W * (follow ? 0.293 : 0.21), row, W * (follow ? 0.35 : 0.485), height)
+    const label = {
+      retry: state.saveFailed ? '重新读取' : '读取中',
+      use: '上场',
+      claim: '确认领取',
+      earn: '去赚分',
+      redeem: '确认兑换',
+    }[action]
+    button(p, buy, label, state.checking ? '#635042' : gold)
+    if (!state.checking) actions.push(buy)
+    return actions
   }
   audioButtons(p, b, state, zones)
   const dw = Math.min(190, bw * 0.211),
     dx = b.right - dw * 0.5 - 7
   const dy = top + 43
-  const color = [null, '#91ffbf', blue, gold, '#ff6689'][state.difficulty]
+  const color = [null, '#91ffbf', jade, gold, '#ff7656'][state.difficulty]
   bar(dx, dy, dw, 62, ink, 6, 3, color)
   txt(
     '电脑 ' + levels[state.difficulty] + ' ›',
@@ -401,6 +474,12 @@ export function menu(h, state, images, now, feed = false, pressed = '') {
     dw * 0.93,
   )
   zones.push(region('level', dx, dy, dw + 10, 86))
+  if (h.turned) {
+    const turn = region('turn', dx - dw / 2 - 76, dy, 128, 86)
+    bar(turn.x, turn.y, 108, 62, ink, 6, 3, gold)
+    txt('竖屏', turn.x, turn.y - 2, 27, gold)
+    zones.push(turn)
+  }
   return zones
 }
 export function audioButtons(p, b, state, zones) {
@@ -409,17 +488,17 @@ export function audioButtons(p, b, state, zones) {
   for (const [i, key] of ['sound', 'music'].entries()) {
     const x = b.left + n * (i + 0.5),
       off = state.mute || (i && state.musicOff)
-    p.disc(x, y, n * 0.414, ink, 3, off ? '#a1a0bc' : white)
+    p.disc(x, y, n * 0.414, ink, 3, off ? '#bbac96' : white)
     if (!i) p.icon(state.mute ? 'mute' : 'sound', x, y, n * 0.47, white)
     else {
-      const col = off ? '#a1a0bc' : gold,
+      const col = off ? '#bbac96' : gold,
         r = n * 0.14
       for (const k of [-1, 1]) {
         p.disc(x + k * r - 4, y + r - k * 2, r * 0.61, col)
         p.line(x + k * r, y + r - k * 2, x + k * r, y - r - k * 2, col, 4)
       }
       p.line(x - r - 2, y - r + 2, x + r + 2, y - r - 2, col, 6)
-      if (off) p.line(x - 15, y - 15, x + 15, y + 15, pink, 4)
+      if (off) p.line(x - 15, y - 15, x + 15, y + 15, coral, 4)
     }
     zones.push(region(key, x, y, n, 86))
   }

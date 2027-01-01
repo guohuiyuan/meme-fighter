@@ -39,7 +39,7 @@ export async function verify(toy, config = access) {
 export function installAccess(h, src) {
   h.store.gate = access.mode
   h.store.video = access.bvid
-  h.verify = async () => {
+  h.sdk = async () => {
     // The Toy container can serve the document in a separate iframe origin.
     const hosted = window.self !== window.top || /(^|\.)bilibili(toy)?\.com$/i.test(location.hostname)
     if (!window.toy && hosted) {
@@ -59,9 +59,10 @@ export function installAccess(h, src) {
           document.head.append(script)
         })
       } catch {
-        return 'SDK 加载失败，请稍后重试'
+        return null
       }
     }
-    return verify(window.toy)
+    return window.toy
   }
+  h.verify = async () => verify(await h.sdk())
 }

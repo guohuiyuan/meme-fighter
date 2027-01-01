@@ -11,7 +11,7 @@ const source = JSON.parse(fs.readFileSync('art.json'))
 const mapping = []
 assert.equal(source.files.length, 46)
 assert.equal(codes.length, 20)
-assert.equal(arts.flat().length, 64)
+assert.equal(arts.flat().length, 65)
 assert.equal(new Set(codes).size, 20)
 const toy = unzipSync(fs.readFileSync('dist/bilibili.zip'))
 for (const [name, data] of Object.entries(toy))

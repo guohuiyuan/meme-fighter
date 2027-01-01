@@ -11,3 +11,4 @@ https://creativecommons.org/licenses/by-nc-sa/4.0/
 角色及原始作品的权利归各自权利方所有。非商业本地演示，未经发布授权核对。
 字体为 Noto Sans SC 子集，许可见 OFL-NotoSansSC.txt。
 原创战斗曲《月夜疾斗》由 Sound 生成，150 BPM 纯器乐循环。
+战斗音效采用 Sound 生成的拳脚、挥击与金属碰撞录音，经剪辑、分层、调音及峰值控制后打包。

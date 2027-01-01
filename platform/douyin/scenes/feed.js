@@ -1,11 +1,12 @@
 import { menu } from '../src/menu.js'
+import { starter } from '../src/progress.js'
 import { hit } from '../src/paint.js'
 import { createAssetScope } from '../asset-scope.js'
 export function createScene(h) {
   const scope = createAssetScope(),
     images = []
   const s = h.store
-  s.first ??= 0
+  s.first ??= starter
   s.second ??= 1
   for (const i of [s.first, s.second]) scope.image('assets/' + i + '.png').then((img) => (images[i] = img))
   let zones = [],

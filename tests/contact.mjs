@@ -17,6 +17,7 @@ try {
     const update = app.update
     app.update = () => {}
     h.store.mute = true
+    h.store.owned = [h.store.second]
     app.key('KeyZ', true)
     const [a, b] = h.store.battle.fighters
     window.advance = (n) => {

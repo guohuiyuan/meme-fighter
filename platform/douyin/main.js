@@ -6,11 +6,14 @@ import { createScene } from './scenes/feed.js'
 const ready = dy.deferFeedReady()
 const canvas = document.querySelector('canvas#main-canvas')
 const host = { canvas, ctx: canvas.getContext('2d'), font: 'sans-serif', store: {}, platform: 'douyin' }
+// Paint the sky directly. The converted host can sample the main surface
+// when a secondary canvas is passed to drawImage, leaving a recursive trail.
 const progress = archive(host.store, {
   loadArchive: () => dy.loadArchive(),
   saveArchive: (text) => dy.saveArchive(text),
 })
 host.save = progress.save
+host.retryLoad = progress.open
 let scene,
   snapshot,
   regions,
@@ -31,6 +34,7 @@ const detail = () =>
 function layout() {
   const w = window.innerWidth,
     h = window.innerHeight
+  if (w <= 0 || h <= 0) return
   const ratio = Math.min(2, window.devicePixelRatio || 1, Math.sqrt(2400000 / (w * h)))
   const scale = 720 / Math.min(w, h)
   host.w = w * scale
@@ -57,11 +61,11 @@ function draw() {
   host.ctx.setTransform(canvas.width / host.w, 0, 0, canvas.height / host.h, 0, 0)
   if (current !== desired || !scene) {
     const c = host.ctx
-    c.fillStyle = '#110f24'
+    c.fillStyle = '#211c18'
     c.fillRect(0, 0, host.w, host.h)
     c.font = '38px ' + host.font
     c.textAlign = 'center'
-    c.fillStyle = '#ffdd24'
+    c.fillStyle = '#ffcc46'
     c.fillText(host.failed ? '加载失败，点击重试' : '正在进入擂台…', host.w / 2, host.h / 2)
     return
   }
@@ -159,7 +163,7 @@ const sub = dy.watchSafeArea((s) => {
   layout()
 })
 window.addEventListener('resize', () => {
-  if (!sub.supportsChanges) snapshot = dy.refreshSafeArea()
+  snapshot = dy.refreshSafeArea()
   layout()
 })
 window.addEventListener('pagehide', (e) => {

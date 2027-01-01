@@ -1,4 +1,5 @@
 import { installAccess } from './access.js'
+import { installPK } from './pk.js'
 import { initProgress, restore, snapshot } from '../../src/progress.js'
 import { loadout } from '../../src/loadout.js'
 import { play } from '../../src/play.js'
@@ -6,9 +7,9 @@ const images = [],
   voices = {},
   state = {}
 const res = __ASSETS__
-function sound(id) {
+function sound(id, gain) {
   const v = (voices[id] ??= new Audio('./' + res[id + '.mp3']))
-  v.volume = id === 'swish' ? 0.22 : id === 'impact' ? 0.83 : id === 'hit' ? 0.74 : 0.5
+  v.volume = gain
   v.currentTime = 0
   v.play().catch(() => {})
 }
@@ -24,7 +25,7 @@ class Fighter extends Phaser.Scene {
       const img = cache.get(name)
       return img.complete && img.naturalWidth ? img : null
     }
-    for (const id of ['swish', 'hit', 'impact', 'land', 'block']) {
+    for (const id of ['swish', 'hit', 'jab', 'impact', 'land', 'block']) {
       voices[id] = new Audio('./' + res[id + '.mp3'])
       voices[id].preload = 'auto'
     }
@@ -32,6 +33,8 @@ class Fighter extends Phaser.Scene {
     canvas.setAttribute('aria-label', '万梗大乱斗')
     document.fonts.load('900 40px Arena')
     const h = { canvas, ctx: this.game.context, font: 'Arena, sans-serif', store: state, platform: 'toy' }
+    h.layer = () => document.createElement('canvas')
+    h.touch = matchMedia('(pointer: coarse)').matches
     initProgress(state)
     installAccess(h, './' + res['toy-sdk.js'])
     const key = 'meme-fighter.progress.v1'
@@ -41,6 +44,7 @@ class Fighter extends Phaser.Scene {
       h.save = () => {
         try {
           localStorage.setItem(key, snapshot(state))
+          state.saveFailed = false
         } catch {
           state.saveFailed = true
         }
@@ -65,7 +69,10 @@ class Fighter extends Phaser.Scene {
     }
     h.sync = loadout(state, images, get, (name) => cache.delete(name))
     const app = (this.app = play(h, images, sound))
+    h.pk = installPK(h, app)
+    let sideways = false
     const layout = () => {
+      if (!innerWidth || !innerHeight) return
       app.cancel()
       const w = innerWidth,
         height = innerHeight,
@@ -88,16 +95,37 @@ class Fighter extends Phaser.Scene {
         h.box.right -= 39
         h.box.bottom -= 35
       }
+      // Some mobile WebViews keep a portrait viewport even with the phone sideways.
+      // Map the safe rectangle and the inverse touch transform together.
+      h.canTurn =
+        height > w * 1.2 && (navigator.maxTouchPoints > 0 || matchMedia('(pointer: coarse)').matches)
+      if (w > height) sideways = false
+      h.turned = sideways && h.canTurn
+      if (h.turned) {
+        const { left, top, right, bottom } = h.box
+        h.box = { left: top, right: bottom, top: h.w - right, bottom: h.w - left }
+        ;[h.w, h.h] = [h.h, h.w]
+      }
+    }
+    h.turn = () => {
+      if (!h.canTurn) return
+      sideways = !sideways
+      layout()
     }
     layout()
     window.addEventListener('resize', layout)
     for (const type of ['pointerdown', 'pointermove', 'pointerup', 'pointercancel'])
       canvas.addEventListener(type, (e) => {
         const r = canvas.getBoundingClientRect()
-        if (type === 'pointerdown') canvas.setPointerCapture(e.pointerId)
+        if (type === 'pointerdown') {
+          h.touch = e.pointerType === 'touch'
+          canvas.setPointerCapture(e.pointerId)
+        }
+        const u = (e.clientX - r.left) / r.width,
+          v = (e.clientY - r.top) / r.height
         app.pointer(
           type,
-          { x: ((e.clientX - r.left) * h.w) / r.width, y: ((e.clientY - r.top) * h.h) / r.height },
+          h.turned ? { x: v * h.w, y: (1 - u) * h.h } : { x: u * h.w, y: v * h.h },
           e.pointerId,
         )
       })
@@ -116,13 +144,18 @@ class Fighter extends Phaser.Scene {
     this.game.events.on('blur', stop)
     this.game.events.on('hidden', stop)
     window.addEventListener('keydown', (e) => {
-      if (/^F[1-4]$/.test(e.code)) e.preventDefault()
+      if (h.pk.visible) return
+      h.touch = false
+      if (/^F[2-4]$/.test(e.code)) e.preventDefault()
       if (!e.repeat) app.key(e.code, true)
     })
-    window.addEventListener('keyup', (e) => app.key(e.code, false))
+    window.addEventListener('keyup', (e) => {
+      if (!h.pk.visible) app.key(e.code, false)
+    })
     this.game.events.on('postrender', () => {
       h.ctx.save()
-      h.ctx.setTransform(canvas.width / h.w, 0, 0, canvas.height / h.h, 0, 0)
+      if (h.turned) h.ctx.setTransform(0, canvas.height / h.w, -canvas.width / h.h, 0, canvas.width, 0)
+      else h.ctx.setTransform(canvas.width / h.w, 0, 0, canvas.height / h.h, 0, 0)
       app.draw()
       h.ctx.restore()
     })
@@ -141,5 +174,5 @@ new Phaser.Game({
   loader: { imageLoadType: 'HTMLImageElement' },
   audio: { noAudio: true },
   input: { mouse: false, touch: false, keyboard: false },
-  backgroundColor: '#110f24',
+  backgroundColor: '#211c18',
 })

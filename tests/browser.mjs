@@ -34,6 +34,19 @@ try {
   })
   errorsOn(page)
   page.setDefaultTimeout(6500)
+  await page.addInitScript(() => {
+    window.impacts = []
+    const Original = window.Audio
+    window.Audio = function (url) {
+      const element = new Original(url)
+      element.addEventListener('playing', () => {
+        if (/\/(hit|jab|impact|block|shatter)\./.test(element.src)) {
+          window.impacts.push({ volume: element.volume, duration: element.duration })
+        }
+      })
+      return element
+    }
+  })
   await page.goto(url)
   await page.waitForFunction(() => window.testArena?.app.zones.length > 4)
   const wait = (key) =>
@@ -57,8 +70,13 @@ try {
   await tap('sound')
   assert.ok(await page.evaluate(() => testArena.h.store.mute))
   await tap('sound')
-  for (const id of [1, 4, 0, 2]) {
+  // Spend a fixture balance via the same confirmation as a returning player.
+  await page.evaluate(() => {
+    testArena.h.store.points = 72
+  })
+  for (const id of [0, 1, 4, 2]) {
     await tap('id' + id)
+    await tap(id === 0 || id === 2 ? 'claim' : 'redeem')
     assert.equal(await page.evaluate(() => testArena.h.store.first), id)
   }
   // Seed before World creation. Once constructed, each world has its own random stream.
@@ -67,6 +85,7 @@ try {
     Math.random = () => 10.5 / 2147483646
   })
   await tap('start')
+  await tap('fight')
   await wait('joy')
   await page.evaluate(() => {
     Math.random = window.beforeFightRandom
@@ -100,21 +119,27 @@ try {
     })
   await touch('touchEnd', [])
   const first = () => page.evaluate(() => testArena.h.store.battle.fighters[0])
+  await page.waitForFunction(() =>
+    window.impacts.some((v) => v.volume > 0 && v.volume <= 0.8 && v.duration > 0),
+  )
   const f = await first()
   assert.ok(f.x > 250 && f.damage > 0, JSON.stringify(f))
   const skill = await xy('skill')
+  // The opponent can interrupt the jab. A held touch during hitstun does
+  // not count as a new skill press when the player recovers.
+  await page.waitForFunction(() => testArena.h.store.battle.fighters[0].action === 'stand')
   await touch('touchStart', [skill])
   await page
-    .waitForFunction(() => testArena.h.store.battle.fighters[0].mp < 660, null, { timeout: 3000 })
+    .waitForFunction(() => testArena.h.store.battle.fighters[0].mp < 600, null, { timeout: 3000 })
     .catch(async (e) => {
       console.log(await first(), errors.slice(0, 2))
       await page.screenshot({ path: dir + '/failure.png' })
       throw e
     })
   await touch('touchEnd', [])
-  assert.ok((await first()).mp < 660)
+  assert.ok((await first()).mp < 600)
   await tap('pause')
-  const time = () => page.evaluate(() => testArena.h.store.battle.time)
+  const time = () => page.evaluate(() => testArena.h.store.battle.elapsed)
   const paused = await time()
   await page.waitForTimeout(240)
   assert.equal(await time(), paused)
@@ -131,23 +156,26 @@ try {
     app.cancel()
   })
   assert.equal((await first()).energy, 100)
+  // Mana can fill during hitstun or recovery. Wait for a legal input window.
+  await page.waitForFunction(() => testArena.h.store.battle.fighters[0].action === 'stand')
   await page.keyboard.down('h')
   await page.waitForFunction(() => testArena.h.store.battle.fighters[0].move?.kind === 'ult')
   await page.keyboard.up('h')
   assert.ok((await first()).energy < 100)
   await page.evaluate(() => {
-    for (let i = 0; i < 1300; i++) testArena.app.update(0.05)
+    for (let i = 0; i < 12000 && !testArena.h.store.battle.end; i++) testArena.app.update(0.05)
   })
   await wait('home')
   await tap('resume')
   await wait('attack')
+  assert.equal(await page.evaluate(() => testArena.h.store.battle.time), null)
   await tap('pause')
   await tap('home')
   await tap('auto')
   await page.waitForFunction(() => testArena.h.sync())
   assert.equal(await page.evaluate(() => testArena.h.store.battle.fighters.length), 4)
   await page.evaluate(() => {
-    for (let i = 0; i < 940; i++) testArena.app.update(0.05)
+    for (let i = 0; i < 12000 && !testArena.h.store.battle.end; i++) testArena.app.update(0.05)
   })
   await wait('home')
   await tap('home')
@@ -157,6 +185,12 @@ try {
   await page.keyboard.press('z')
   await wait('pause')
   assert.ok(await page.evaluate(() => testArena.h.store.battle.local))
+  await page.evaluate(() => {
+    const { app, h } = testArena
+    for (let i = 0; i < 2000; i++) app.update(0.05)
+    if (h.store.battle.elapsed < 95 || h.store.battle.end || h.store.battle.time !== null)
+      throw new Error('Local battle must stay playable past 90 seconds')
+  })
   await page.keyboard.down('ArrowRight')
   await page.waitForFunction(() => testArena.h.store.battle.fighters[1].x > 708)
   await page.keyboard.up('ArrowRight')
@@ -178,18 +212,20 @@ try {
   assert.ok(stepped.boxes.attack)
   await page.screenshot({ path: dir + '/boxes.png' })
   await page.keyboard.press('F2')
-  await page.keyboard.press('i')
+  await page.keyboard.press('p')
   await wait('resume')
-  await page.keyboard.press('i')
+  await page.keyboard.press('p')
   await wait('pause')
   await tap('pause')
   await tap('home')
   await tap('start')
+  await tap('fight')
   await wait('attack')
   await page.screenshot({ path: dir + '/grok.png' })
   await tap('help')
   await page.screenshot({ path: dir + '/guide-wide.png' })
   await tap('resume')
+  await wait('attack')
   assert.ok(
     await page.evaluate(() =>
       ['skill', 'ult', 'lift', 'slam'].every((key) => testArena.app.zones.some((z) => z.key === key)),
@@ -212,14 +248,22 @@ try {
   await tap('home')
   await tap('id0')
   await tap('start')
+  await tap('fight')
   const pad = await xy('joy')
   await touch('touchStart', [pad])
   await touch('touchMove', [{ x: pad.x, y: pad.y - 42 }])
   await page.waitForFunction(() => testArena.h.store.battle.fighters[0].z < -40)
   await touch('touchEnd', [])
-  await tap('dash')
+  await page.keyboard.down('a')
+  await page.waitForTimeout(40)
+  await page.keyboard.up('a')
+  await page.waitForTimeout(40)
+  await page.keyboard.down('a')
+  await page.waitForFunction(() => testArena.h.store.battle.fighters[0].action === 'run')
+  await tap('guard')
   assert.ok((await first()).immune > 0)
-  await page.waitForTimeout(190)
+  await page.keyboard.up('a')
+  await page.waitForFunction(() => testArena.h.store.battle.fighters[0].action !== 'rollGround')
   const jump = await xy('jump')
   await touch('touchStart', [jump])
   await page.waitForFunction(() => testArena.h.store.battle.fighters[0].y > 0)
@@ -245,6 +289,9 @@ try {
     assert.equal(await p.evaluate(() => typeof window.testArena), 'undefined')
     await p.screenshot({ path: dir + '/select-' + width + '.png' })
     await p.touchscreen.tap(width * (width > height ? 0.34 : 0.26), height * (width > height ? 0.865 : 0.875))
+    await p.waitForTimeout(350)
+    await p.screenshot({ path: dir + '/plan-' + width + '.png' })
+    await p.keyboard.press('Enter')
     await p.waitForTimeout(500)
     await p.screenshot({ path: dir + '/fight-' + width + '.png' })
     // Both health bars have a green foreground. Look for a horizontal run on each side.

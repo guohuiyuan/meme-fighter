@@ -1,4 +1,5 @@
-// Offline Text Arena snapshot. The same family always shares a rating across costumes.
+export const heroStats = Object.freeze({ hp: 1500, mp: 600, speed: 240, power: 1 })
+// Original Text Arena snapshot (eefd1a8). Ratings set badges and prices only.
 const ratings = {
   GPT: 1551,
   Gemini: 1531,
@@ -41,9 +42,7 @@ const families = [
 ]
 export const models = families.map((family) => {
   const rating = ratings[family]
-  const rank = rating >= 1500 ? 'SS' : rating >= 1480 ? 'S' : rating >= 1450 ? 'A' : 'B'
-  // Compress the tails so differences in execution still matter.
-  const factor = 1 + Math.tanh((rating - 1464) / 67) * 0.068
-  return { family, rating, rank, factor }
+  const grade = rating >= 1500 ? 'SS' : rating >= 1480 ? 'S' : rating >= 1450 ? 'A' : 'B'
+  return { family, rating, grade }
 })
-export const rank = (id) => models[id].rank
+export const rank = (id) => models[id]?.grade

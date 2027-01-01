@@ -17,10 +17,10 @@
     },
     {
       "id": "play",
-      "name": "进入人机对战",
+      "name": "进入人机布阵",
       "scene": "detail",
       "canvas_point": {
-        "x": 0.40,
+        "x": 0.4,
         "y": 0.815
       },
       "gesture": {
@@ -33,6 +33,68 @@
           "min_fraction": 0.25,
           "x": 0.35,
           "y": 0.775
+        }
+      }
+    },
+    {
+      "id": "squad",
+      "name": "双方各一队",
+      "scene": "detail",
+      "canvas_point": {
+        "x": 0.694,
+        "y": 0.754
+      },
+      "gesture": {
+        "type": "tap"
+      },
+      "expect": {
+        "region_change": {
+          "x": 0.151,
+          "y": 0.433,
+          "width": 0.045,
+          "height": 0.059,
+          "min_fraction": 0.18
+        }
+      }
+    },
+    {
+      "id": "four-teams",
+      "name": "改为四队混战",
+      "scene": "detail",
+      "canvas_point": { "x": 0.216, "y": 0.292 },
+      "gesture": { "type": "tap" },
+      "expect": {
+        "region_change": { "x": 0.16, "y": 0.34, "width": 0.23, "height": 0.055, "min_fraction": 0.3 }
+      }
+    },
+    {
+      "id": "shrine",
+      "name": "选择朱雀神社",
+      "scene": "detail",
+      "canvas_point": { "x": 0.5, "y": 0.292 },
+      "gesture": { "type": "tap" },
+      "expect": {
+        "region_change": { "x": 0.45, "y": 0.28, "width": 0.086, "height": 0.025, "min_fraction": 0.04 }
+      }
+    },
+    {
+      "id": "fight",
+      "name": "开战",
+      "scene": "detail",
+      "canvas_point": {
+        "x": 0.64,
+        "y": 0.856
+      },
+      "gesture": {
+        "type": "tap"
+      },
+      "expect": {
+        "region_change": {
+          "x": 0.22,
+          "y": 0.25,
+          "width": 0.56,
+          "height": 0.46,
+          "min_fraction": 0.4
         }
       }
     },

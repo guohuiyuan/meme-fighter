@@ -1,0 +1,208 @@
+import assert from 'node:assert/strict'
+import test from 'node:test'
+import { match, step } from '../src/combat.js'
+import { engineWorld } from '../src/duel.js'
+import { maps, teamColors, teamNames } from '../src/maps.js'
+import { ink } from '../src/paint.js'
+import {
+  eligible,
+  strength,
+  score,
+  profile,
+  lockstep,
+  findMatch,
+  validRoom,
+} from '../platform/bilibili/versus.js'
+
+test('all four team labels use distinct colors with readable contrast on the HUD', () => {
+  const luminance = (hex) => {
+    const [r, g, b] = hex.match(/[0-9a-f]{2}/gi).map((part) => {
+      const v = parseInt(part, 16) / 255
+      return v <= 0.04045 ? v / 12.92 : ((v + 0.055) / 1.055) ** 2.4
+    })
+    return 0.2126 * r + 0.7152 * g + 0.0722 * b
+  }
+  assert.equal(new Set(teamColors).size, 4)
+  assert.equal(new Set(teamNames).size, 4)
+  for (const color of teamColors) {
+    assert.ok((luminance(color) + 0.05) / (luminance(ink) + 0.05) >= 4.5, color)
+  }
+})
+
+const setup = { captains: [0, 4, 8, 11], teams: Array(4).fill([10, 4, 10]), seconds: 30 }
+test('all four maps have real boundaries and 40 active soldiers and 56 reinforcements, with a finite full match', () => {
+  for (const [map, stage] of maps.entries()) {
+    const g = match(0, 4, false, 42, false, false, 2, { ...setup, map })
+    const world = engineWorld(g)
+    assert.equal(g.fighters.length, 44)
+    assert.deepEqual(g.reserves, Array(4).fill([6, 2, 6]))
+    assert.equal(g.width, stage.width)
+    assert.ok(Math.abs(world.width * 1.62 - stage.width) < 0.001)
+    for (let i = 0; i < 4; i++) assert.equal(g.fighters.filter((f) => f.team === i).length, 11)
+    assert.ok(g.fighters.every((f) => f.x >= 40 && f.x < stage.width - 40))
+    for (let i = 0; i < 1802 && !g.end; i++) step(g, 1 / 60, { x: 1, attack: true })
+    assert.ok(g.end && g.winner < 4)
+    assert.ok(g.fighters.every((f) => Number.isFinite(f.hp + f.x + f.z) && f.x > 0 && f.x < stage.width))
+  }
+})
+test('losing one team removes only its soldiers and lets the rest fight', () => {
+  const g = match(0, 4, false, 42, false, false, 2, setup)
+  const world = engineWorld(g)
+  for (const id of [0, 3, 1]) {
+    world.fighters[id].killBy(world.fighters[2], world)
+    step(g, 1 / 60)
+    assert.ok(g.fighters.filter((f) => f.team === id).every((f) => !f.hp))
+    assert.deepEqual(g.reserves[id], [0, 0, 0])
+    assert.equal(g.end, id === 1)
+  }
+  assert.equal(g.winner, 2)
+})
+test('four-team timeout compares living captain HP ratios, including a tie', () => {
+  for (const tied of [true, false]) {
+    const g = match(0, 4, false, 42, false, false, 2, setup)
+    const world = engineWorld(g)
+    world.fighters.slice(0, tied ? 2 : 3).forEach((f) => (f.hp = f.maxhp / 2))
+    g.time = 0
+    step(g, 1 / 60)
+    assert.equal(g.winner, tied ? -1 : 3)
+  }
+})
+test('quick matching takes closest eligible opponent, never accepts soldiers or far ratings', async () => {
+  const power = strength(1200, 6)
+  let opt
+  const api = { list: async () => ({ rooms: [] }), join: async (args) => args }
+  opt = await findMatch(api, power, 3)
+  assert.equal(opt.createIfNone.maxMembers, 2)
+  assert.equal(opt.createIfNone.props.army, 0)
+  const room = opt.createIfNone
+  assert.ok(validRoom(room, true, power))
+  assert.ok(!validRoom({ ...room, props: { ...room.props, mode: 'arena-4-v13' } }, true, power))
+  assert.ok(!validRoom({ ...room, props: { ...room.props, army: 1 } }, true, power))
+  const rooms = [88, 55, -19, 23].map((delta) => ({
+    ...room,
+    roomId: String(delta),
+    members: 1,
+    props: { ...room.props, power: power + delta },
+  }))
+  api.list = async () => ({ rooms })
+  assert.deepEqual(await findMatch(api, power, 1), { roomId: '-19' })
+  assert.ok(
+    eligible([
+      { elo: 1200, id: 6 },
+      { elo: 1200, id: 19 },
+    ]),
+  )
+  assert.ok(
+    !eligible([
+      { elo: 1200, id: 6 },
+      { elo: 1330, id: 19 },
+    ]),
+  )
+  assert.ok(
+    !eligible([
+      { elo: 1200, id: 6 },
+      { elo: 1276, id: 6 },
+    ]),
+  )
+})
+test('streak comes from user storage, only wins submit best candidates on public board 1', async () => {
+  const store = {},
+    scores = []
+  const api = {
+    getCloudStorage: async () => store,
+    setCloudStorage: async (data) => Object.assign(store, data),
+    submitScore: async (data) => scores.push(data),
+  }
+  for (const result of [1, 1, 0, 1, 0.5]) {
+    const me = await profile(api)
+    await score(api, me, 0, strength(me.elo, 0), result)
+  }
+  assert.deepEqual(
+    scores.map((s) => [s.board, s.score]),
+    [
+      [1, 1],
+      [1, 2],
+      [1, 1],
+    ],
+  )
+  assert.deepEqual(await profile(api), { elo: 1232, streak: 0 })
+})
+test('different devices agree on a full game, duplicate inputs and unrelated messages are ignored', () => {
+  const ids = ['left', 'right']
+  const games = ids.map(() => match(0, 4, false, 42, false, false, 2, { online: true, map: 1 }))
+  assert.ok(games.every((g) => g.time === null))
+  const links = ids.map((myId, i) =>
+    lockstep(
+      {
+        myId,
+        send: (data) => {
+          const other = links[1 - i]
+          other.receive('bystander', data)
+          other.receive(myId, { ...data, seed: 99 })
+          other.receive(myId, data)
+          other.receive(myId, { ...data, frames: [4, 4, 4, 4] })
+        },
+      },
+      ids,
+      42,
+      () => assert.fail('timeout'),
+    ),
+  )
+  for (let j = 0; j < 12000 && !games[0].end; j++) {
+    games.forEach((g, i) => {
+      const [a, b] = g.fighters
+      const packet = links[i].next(
+        j < 5500
+          ? {}
+          : i
+            ? { guard: j % 80 < 20 }
+            : {
+                x: Math.sign(b.x - a.x),
+                z: Math.abs(b.z - a.z) > 12 ? Math.sign(b.z - a.z) : 0,
+                attack: true,
+                pressed: { skill: j % 105 === 0 },
+              },
+      )
+      assert.ok(packet)
+      step(g, 1 / 60, packet)
+    })
+  }
+  assert.ok(games[0].elapsed > 90 && games[0].end && games[0].fighters[0].damage > 0)
+  assert.deepEqual(games[0].fighters, games[1].fighters)
+  assert.equal(games[0].winner, games[1].winner)
+})
+test('ordinary soldiers threaten a stationary captain and mixed arms punish indefinite guarding', () => {
+  const target = (team, guard = false) => {
+    const g = match(0, 1, false, 42, false, false, 2, { teams: [[0, 0, 0], team] })
+    const [hero, opponent] = engineWorld(g).fighters
+    opponent.ai = null
+    let breaks = 0,
+      locked = 0,
+      longest = 0
+    while (!g.end && g.tick < 1200) {
+      const was = hero.broken
+      step(g, 1 / 60, { guard })
+      if (!was && hero.broken) breaks++
+      locked = hero.hitstop || (!hero.action.ctrl && hero.tag !== 'guard') ? locked + 1 : 0
+      longest = Math.max(locked, longest)
+    }
+    return { damage: hero.maxhp - hero.hp, breaks, tick: g.tick, longest }
+  }
+  for (const team of [
+    [1, 0, 0],
+    [0, 1, 0],
+    [0, 0, 1],
+  ]) {
+    const solo = target(team)
+    assert.ok(solo.damage >= 400 && solo.damage < 1000 && solo.longest < 60)
+    assert.ok(target(team, true).damage < solo.damage)
+  }
+  assert.ok(target([0, 1, 0], true).breaks > 0)
+  const full = target([4, 2, 4]),
+    guarded = target([4, 2, 4], true)
+  for (const r of [full, guarded]) {
+    assert.equal(r.damage, 1500)
+    assert.ok(r.tick > 480 && r.tick < 1200 && r.longest < 150)
+  }
+  assert.ok(guarded.tick > full.tick && guarded.breaks > 0)
+})

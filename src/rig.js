@@ -29,7 +29,12 @@ export function drawFighter(p, f, images, x, y, k, t) {
   const frame = f.sprite ?? pose(f)
   const img = images['pose' + f.id + '.png'],
     box = frames[f.id]?.[frame]
-  if (!img || !box) return
+  if (!img || !box) {
+    disc(x, y - 61 * k, 56 * k, roster[f.id].ink, 3, roster[f.id].color)
+    if (images['heads.png']) head(p, images, f.id, x, y - 61 * k, 106 * k)
+    else p.txt(roster[f.id].name, x, y - 61 * k, 19 * k, '#fff9ea', 2)
+    return
+  }
   const [sx, sy, sw, sh, anchor, permille] = box,
     axe = f.id === 4
   const height = compact(f.id) ? 139 : f.id === 7 ? 152 : 177
@@ -113,29 +118,79 @@ export function drawFighter(p, f, images, x, y, k, t) {
   if (f.shield > 0) {
     c.save()
     c.globalAlpha *= 0.64
-    disc(0, -height * 0.52, height * 0.56, '#ffbf431d', 3, '#ffd681')
+    if (f.id === 7) {
+      const hex = []
+      for (let i = 0; i < 6; i++) {
+        const a = (Math.PI * (i + 0.5)) / 3
+        hex.push(height * 0.59 * Math.cos(a), height * (0.59 * Math.sin(a) - 0.52))
+      }
+      poly(hex, '#ffcd4b27', 5, '#ffde61')
+    } else
+      disc(
+        0,
+        -height * 0.52,
+        height * 0.56,
+        '#ffbf431d',
+        f.counter ? 6 : 3,
+        f.counter ? '#ff7234' : '#ffd681',
+      )
     for (let i = 0; i < 4; i++) {
       const ang = t * 3 + i * Math.PI * 0.5
-      p.burst(Math.cos(ang) * height * 0.56, (-0.52 + Math.sin(ang) * 0.56) * height, 11, '#fffabe', 4, 0.33)
+      p.burst(
+        Math.cos(ang) * height * 0.56,
+        (-0.52 + Math.sin(ang) * 0.56) * height,
+        f.counter ? 18 : 11,
+        '#fffabe',
+        4,
+        0.33,
+      )
     }
     c.restore()
   }
-  if (f.sleep > 0) {
-    disc(0, -height * 0.49, height * 0.56, '#9483ff52', 4, '#eee3ff')
+  if (f.sleep > 0 && f.stasis === 'ice') {
+    const h = height,
+      w = h * 0.34
+    p.poly(
+      [-w, -h * 0.22, -w * 0.84, -h * 0.83, 0, -h * 1.09, w * 0.84, -h * 0.86, w, -h * 0.2, 0, 4],
+      '#8cf6e84d',
+      4,
+      '#d6fff2',
+    )
+    for (const side of [-1, 1]) {
+      p.poly(
+        [0, 4, side * w, -h * 0.2, side * w * 0.84, -h * 0.83, side * w * 0.4, -h * 0.32],
+        '#4cdbbd99',
+        2,
+        '#eefff6',
+      )
+      p.burst(side * w * 0.85, -h * (side > 0 ? 0.72 : 0.33), 13 + 4 * Math.sin(t * 9), '#ffffeb', 4, 0.24, t)
+    }
+  } else if (f.sleep > 0 && f.stasis !== 'flash') {
+    disc(0, -height * 0.49, height * 0.56, '#ffa67852', 4, '#fff4d2')
     disc(-32, -height * 0.82, 10, '#ffffffbf')
-    p.txt('Z z z', 22, -height - 6 * Math.sin(t * 5), 25, '#fff', 5, 0.13, '#483082')
+    p.txt('Z z z', 22, -height - 6 * Math.sin(t * 5), 25, '#fff', 5, 0.13, '#7c3a23')
   }
   if (f.broken) {
     for (let j = 0; j < 3; j++) {
       const a = t * 6 + j * 2.094
       p.burst(Math.cos(a) * 32, -height * 0.93 + Math.sin(a) * 9, 9 + Math.sin(a) * 2, '#ffe44a', 5, 0.46, a)
     }
-    if (f.followHits === 2) {
+    if (f.followHits === 1) {
       c.save()
       c.scale(f.dir, 1)
       p.txt('可抓', f.dir * 49, -height * 0.64, 22, '#ffe84c', 5, 0.12)
       c.restore()
     }
+  }
+  if (f.grabHits != null) {
+    c.save()
+    c.scale(f.dir, 1)
+    const tx = -f.dir * 52,
+      ty = -height * 0.78
+    for (let n = 0; n < 2; n++)
+      disc(tx + n * 17 - 8, ty, 6, n < f.grabHits ? '#ffca38' : '#2d241c', 2, '#fff2b9')
+    if (f.grabHits === 2) p.txt('接技能', tx, ty - 22, 20, '#ffec78', 5, 0.1)
+    c.restore()
   }
   if (f.rising) {
     c.save()
@@ -152,11 +207,11 @@ export function drawFighter(p, f, images, x, y, k, t) {
   if (f.guard) {
     c.save()
     const load = f.guardLoad ?? 0
-    const shield = load > 0.7 ? '#ff6336' : load > 0.42 ? '#ffc737' : '#4bfaff'
+    const shield = load > 0.7 ? '#ff6336' : load > 0.42 ? '#ffc737' : '#76efac'
     c.globalAlpha *= f.action === 'guardHit' ? 1 : 0.72
     if (load > 0) {
       const x = height * 0.31
-      p.rect(x - 4, -height * 0.81, 8, height * 0.47, '#191838')
+      p.rect(x - 4, -height * 0.81, 8, height * 0.47, '#281b14')
       p.rect(x - 2, -height * (0.34 + 0.47 * (1 - load)), 4, height * 0.47 * (1 - load), shield)
     }
     for (let j = 0; j < 2; j++) {

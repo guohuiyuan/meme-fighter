@@ -1,4 +1,6 @@
-import { models } from './models.js'
+import { enlist, formation } from './troops.js'
+import { maps, mapId } from './maps.js'
+import { heroStats } from './models.js'
 import { extra } from './catalog.js'
 import { initDuel, runDuel } from './duel.js'
 import { advance, begin, definition } from './motion.js'
@@ -12,26 +14,22 @@ export const roster = [
     skill: '回潮冲浪',
     trait: '浪涌卷回敌人，海啸向两侧推进',
     ult: '算力海啸',
-    color: '#32eaff',
-    ink: '#0867fc',
-    hp: 1450,
-    speed: 254,
-    power: 1,
+    color: '#9cedb1',
+    ink: '#17724e',
+    ...heroStats,
     cd: 4,
     range: 285,
     face: 0.44,
   },
   {
     name: 'Claude娘',
-    type: '守护',
+    type: '召唤',
     skill: '批注护页',
     ult: '万卷星火',
-    trait: '护页吸伤，重印破防，星火击退并加盾',
+    trait: '双分身协战，护页吸伤，重印破防',
     color: '#ffb445',
     ink: '#ff442e',
-    hp: 1290,
-    speed: 207,
-    power: 1,
+    ...heroStats,
     cd: 4.6,
     range: 172,
     face: 0.48,
@@ -43,10 +41,8 @@ export const roster = [
     ult: '千问连星',
     trait: '折扇散射，追问可续射，星阵三连击',
     color: '#bfff57',
-    ink: '#26bc90',
-    hp: 1240,
-    speed: 247,
-    power: 1,
+    ink: '#457e38',
+    ...heroStats,
     cd: 4.4,
     range: 480,
     face: 0.5,
@@ -57,11 +53,9 @@ export const roster = [
     skill: '冬眠泡泡',
     ult: '极夜冬眠',
     trait: '泡泡催眠，唤醒目标的第一击增伤',
-    color: '#e5afff',
-    ink: '#935bff',
-    hp: 1260,
-    speed: 237,
-    power: 1.06,
+    color: '#ffda89',
+    ink: '#805a35',
+    ...heroStats,
     cd: 4.5,
     range: 350,
     face: 0.41,
@@ -73,20 +67,13 @@ export const roster = [
     ult: '蚀月交叉',
     trait: 'X 战斧来回两击，月蚀聚敌再劈开',
     color: '#ffe484',
-    ink: '#912150',
-    hp: 1410,
-    speed: 212,
-    power: 1,
+    ink: '#922f20',
+    ...heroStats,
     cd: 4.8,
     range: 218,
     face: 0.46,
   },
   ...extra,
-]
-// Independent of player, opponent and difficulty. Shield specialists trade health for mitigation.
-const vitality = [
-  1.06, 0.956, 1.08, 1.083, 1.07, 1.07, 1.015, 0.905, 1.073, 1.069, 1.025, 1.04, 1.036, 1.105, 1.043, 0.955,
-  1.09, 1.018, 1.034, 0.973,
 ]
 export const clamp = (n, a, b) => Math.max(a, Math.min(b, n))
 
@@ -162,7 +149,10 @@ export function createScenario(
   raid = false,
   local = false,
   difficulty = 2,
+  setup,
 ) {
+  const map = raid ? 0 : mapId(setup?.map)
+  const width = raid ? 2450 : maps[map].width
   const g = {
     fighters: [],
     difficulty,
@@ -170,7 +160,7 @@ export function createScenario(
     auto,
     raid,
     local: local && !auto && !raid,
-    time: raid ? 80 : auto ? 45 : 60,
+    time: raid ? 80 : null, // null = unlimited, 0 = expired
     fx: [],
     shots: [],
     pulses: [],
@@ -183,9 +173,10 @@ export function createScenario(
     winner: -1,
     wave: 0,
     second,
-    width: raid ? 2450 : 920,
-    cam: raid ? 410 : 460,
-    view: 988,
+    map,
+    width,
+    cam: raid ? 410 : width / 2,
+    view: raid ? 988 : width + 68,
     tick: 0,
     elapsed: 0,
   }
@@ -203,18 +194,42 @@ export function createScenario(
     const ids = auto
       ? [first, second, options[seed % options.length], options[(seed + 7) % options.length]]
       : [first, second]
+    if (!auto && !local && setup) {
+      const plan = formation(setup)
+      for (let i = 2; i < plan.teams.length; i++) {
+        const id = plan.captains[i]
+        ids.push(Number.isInteger(id) && roster[id] ? id : options[i - 2])
+      }
+    }
+    g.captains = ids.length
+    if (setup?.online && !auto && !local) g.online = true
+    const inset = Math.min(255, Math.round((width * 245) / 920))
+    const starts = auto
+      ? [120, 800, 340, 580].map((x) => (x * width) / 920)
+      : ids.length === 4
+        ? [0.19, 0.81, 0.34, 0.66].map((x) => Math.round(width * x))
+        : [inset, width - inset, width / 2]
     g.fighters = ids.map((id, i) =>
       fighter(
         id,
         i,
-        (auto ? [120, 800, 340, 580] : [245, 675])[i],
-        auto ? [-64, 64, 77, -77][i] : 0,
+        starts[i],
+        auto
+          ? [-64, 64, 77, -77][i]
+          : ids.length === 2
+            ? 0
+            : ids.length === 3
+              ? [-52, -52, 95][i]
+              : i < 2
+                ? -65
+                : 65,
         i,
         'hero',
-        Math.round(roster[id].hp * vitality[id] * models[id].factor * (auto ? 0.88 : 0.97)),
+        roster[id].hp,
       ),
     )
   }
+  if (!raid && !auto && !local) enlist(g, setup, fighter)
   return g
 }
 function wave(g) {
@@ -740,9 +755,9 @@ function finish(g, winner) {
   g.sounds.push('ko')
 }
 function status(g) {
-  const alive = g.fighters.filter((f) => f.hp > 0)
+  const alive = g.fighters.filter((f) => f.hp > 0 && f.unit == null && f.copyOf == null)
   if (g.raid) {
-    if (!g.fighters[0].hp || g.time <= 0) return finish(g, alive.find((v) => v.team)?.i ?? -1)
+    if (!g.fighters[0].hp || g.time === 0) return finish(g, alive.find((v) => v.team)?.i ?? -1)
     if (!alive.some((v) => v.team)) {
       if (g.wave === 3) return finish(g, 0)
       if (!g.wait) g.wait = g.elapsed + 1.15
@@ -751,12 +766,7 @@ function status(g) {
         wave(g)
       }
     }
-  } else if (g.fighters.length > 2) {
-    if (!g.time) {
-      const rank = [...g.fighters].sort((a, b) => b.kills - a.kills || b.damage - a.damage)
-      finish(g, rank[0].kills === rank[1].kills && rank[0].damage === rank[1].damage ? -1 : rank[0].i)
-    }
-  } else if (alive.length <= 1 || !g.time) {
+  } else if (alive.length <= 1 || g.time === 0) {
     const score = (f) => f.hp / f.max
     alive.sort((a, b) => score(b) - score(a))
     finish(g, alive.length && (!alive[1] || score(alive[0]) > score(alive[1])) ? alive[0].i : -1)
@@ -764,17 +774,17 @@ function status(g) {
 }
 export function step(g, dt, input = {}) {
   if (g.end) return
+  g.elapsed += dt
+  if (g.time !== null) g.time = Math.max(0, g.time - dt)
   if (g.engine) {
     runDuel(g, dt, input)
     status(g)
     return
   }
-  g.elapsed += dt
   if (g.waveClock > 0) g.waveClock -= dt
   g.fx = g.fx.filter((e) => (e.ttl -= dt) > 0)
   g.shake = Math.max(0, g.shake - dt * 68)
   g.punch = Math.max(0, g.punch - dt * 4.2)
-  g.time = Math.max(0, g.time - dt)
   if (g.raid) g.cam += (g.fighters[0].x + 80 - g.cam) * (1 - Math.exp(-6 * dt))
   if (!g.raid && g.fighters.length === 2) {
     const [a, b] = g.fighters
@@ -784,7 +794,7 @@ export function step(g, dt, input = {}) {
   }
   // Poll both controllers even on a stopped frame.
   for (const f of g.fighters) if (human(g, f)) sample(f, f.i === 1 ? input.second || {} : input, g.tick)
-  if (g.freeze > 0 && g.time) {
+  if (g.freeze > 0 && g.time !== 0) {
     g.freeze--
     return
   }
@@ -804,17 +814,6 @@ export function step(g, dt, input = {}) {
     if (!f.hp) {
       f.down += dt
       if (f.down < 1.1) ground(g, f, dt)
-      if (!g.raid && g.fighters.length === 4 && f.down > 1.55) {
-        const { kills, damage, best } = f
-        Object.assign(f, fighter(f.id, f.i, [130, 790, 360, 560][f.i], 0), {
-          kills,
-          damage,
-          best,
-          y: 175,
-          immune: 0.7,
-        })
-        fx(g, f, 'call', '重连成功')
-      }
       continue
     }
     for (const k of [

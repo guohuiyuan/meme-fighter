@@ -12,14 +12,14 @@ export function createScene(h) {
     (name) => scope.get(path(name)),
     (name) => scope.release(path(name)),
   )
-  function sound(id) {
+  function sound(id, gain) {
     if (!voices[id]) {
       const v = dy.createInnerAudioContext()
       v.src = 'detail/assets/' + id + '.mp3'
-      v.volume = id === 'swish' ? 0.22 : id === 'impact' ? 0.83 : id === 'hit' ? 0.74 : 0.5
       voices[id] = v
     }
     voices[id].stop()
+    voices[id].volume = gain
     voices[id].play()
   }
   let track,
