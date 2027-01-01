@@ -1132,7 +1132,7 @@ export function screen(h, state, images) {
   const z = [region('resume', cx - width * 0.235, cy, width * 0.49, 106)]
   button(p, z[0], result ? '再来一局' : '继续', gold, 'play')
   if (!help) {
-    audioButtons(p, b, state, z)
+    if (h.platform !== 'xhs') audioButtons(p, b, state, z)
     if (h.canTurn) {
       const turn = region('turn', b.right - 68, b.top + 45, 128, 88)
       bar(turn.x, turn.y, 114, 60, ink, 7, 3, gold)

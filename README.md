@@ -8,7 +8,7 @@
 
 角色美术取自 [lmy414/ai-chan-sheets](https://github.com/lmy414/ai-chan-sheets)，出处及改编记录见 [credits](assets/credits.txt)。
 
-单挑、双人、乱斗共用独立 JS 战斗逻辑，参考本地 Hero Fighter X 普通对战规则。B 站 Toy 采用 Phaser 3，抖音小站使用官方 SDK 和 Canvas 2D。
+[在 B 站 Toy 游玩](https://www.bilibili.com/toy/meme-fighter/index.html)。单挑、双人、乱斗共用独立 JS 战斗逻辑，参考本地 Hero Fighter X 普通对战规则。B 站 Toy 和小红书小工具采用 Phaser 3，抖音小站使用官方 SDK 和 Canvas 2D。
 
 ## 本地试玩与构建
 
@@ -41,6 +41,8 @@ npm start
 - 如需抖音外竖里横版，执行 `node scripts/build.mjs --landscape`，输出到 `dist/landscape/`。此选项只改容器方向声明。构建会重建对应的生成目录，勿在其中编辑。
 - 抖音工具按[官方指南](https://creator.douyin.com/doubridge/interact_bridge_cli/install.md)准备。可用环境变量 DY_CLI 指定路径。只开发网页时可执行 `node scripts/build.mjs --local`，跳过抖音校验与 ZIP 生成。
 - 开启抖音官方预览，用 `douyin-interact-bridge-cli preview dist/douyin.zip --scene feed --no-open`。只在当前进程存活时有效。
+- 小红书小工具需要 Python 3 和 `fonttools[woff]`。执行 `npm run build:xhs` 生成 `dist/xiaohongshu/` 和 `dist/xiaohongshu.zip`。此包使用 WOFF2 字体，素材署名和许可在 `licenses.json`。受离线资源格式限制，该版静音，隐藏声音按钮，保留人机、乱斗和本地积分，不包含 Toy 关注或联机功能。
+- 执行 `node tests/publish.mjs bilibili` 或 `node tests/publish.mjs xiaohongshu` 核对 ZIP 与预览目录，并在五种窗口尺寸下测试选角、布阵、返回与开战。
 - 所有构建和测试命令都不上传、投稿或提交审核。
 
 ## 人机布阵

@@ -455,7 +455,7 @@ export function menu(h, state, images, now, feed = false, pressed = '') {
     if (!state.checking) actions.push(buy)
     return actions
   }
-  audioButtons(p, b, state, zones)
+  if (h.platform !== 'xhs') audioButtons(p, b, state, zones)
   const dw = Math.min(190, bw * 0.211),
     dx = b.right - dw * 0.5 - 7
   const dy = top + 43

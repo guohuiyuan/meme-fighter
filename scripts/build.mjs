@@ -38,7 +38,7 @@ if (!landscape) {
     target: 'es2019',
     bundle: true,
     minify: true,
-    define: { __ASSETS__: JSON.stringify(assets), __TEST__: String(test) },
+    define: { __ASSETS__: JSON.stringify(assets), __TEST__: String(test), __XHS__: 'false' },
   })
   const app = file('fighter.js', bundle.outputFiles[0].contents)
   const html = fs
