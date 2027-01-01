@@ -108,6 +108,13 @@ export function pen(h) {
           c.strokeStyle = col
           c.stroke()
         }
+    } else if (key === 'roll') {
+      c.beginPath()
+      c.arc(0, 0, 14, 0.19 * Math.PI, 1.85 * Math.PI)
+      c.lineWidth = 5
+      c.strokeStyle = col
+      c.stroke()
+      poly([3, -6, 17, 1, 19, -15], col)
     } else if (key === 'back') {
       line(12, 0, -14, 0, col, 4)
       line(-14, 0, -3, -11, col, 4)

@@ -54,7 +54,7 @@ export function drawFighter(p, f, images, x, y, k, t) {
   c.translate(x, y)
   c.scale(k * f.dir, k)
   if (!f.hp) c.globalAlpha *= clamp((1.02 - f.down) * 3, 0, 1)
-  if (f.immune && !f.roll) c.globalAlpha *= 0.76 + 0.22 * Math.sin(t * 44)
+  if (f.immune && !f.roll) c.globalAlpha *= 0.86 + 0.09 * Math.sin(t * 12)
   if (f.tumble && f.y) {
     c.translate(0, -height * 0.43)
     c.rotate(-clamp(0.16 + (420 - f.vy) * 0.0006, 0, 0.82))

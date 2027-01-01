@@ -394,6 +394,45 @@ test('fleece counters exactly one close jab, but a projectile or heavy swing byp
   }
 })
 
+test('all 20 ultimate previews mark a hittable enemy until the first strike', () => {
+  for (const id of roster.keys()) {
+    const { g, a, b, run } = duel(id, 68)
+    const wind = a.actions.ult.frames[0].t
+    run(wind, { ult: true })
+    assert.deepEqual([...g.threatened], [1], roster[id].name)
+    assert.equal(b.hp, b.maxhp)
+    run(1)
+    assert.equal(g.threatened.size, 0)
+    assert.ok(b.hp < b.maxhp, roster[id].name)
+  }
+})
+test('warnings track depth, immunity, cancellation and roll recovery on the simulation tick', () => {
+  const { g, a, b, run } = duel(11, 120)
+  b.z = a.z + 41
+  run(1, { ult: true })
+  assert.ok(!g.threatened.size)
+  b.z = a.z + 40
+  run(1)
+  assert.ok(g.threatened.has(1))
+  b.invul = 2
+  run(1)
+  assert.ok(!g.threatened.size)
+  run(1)
+  assert.ok(g.threatened.has(1))
+  a.setAction('hurt1')
+  run(1)
+  assert.equal(g.threatened.size, 0)
+  assert.equal(g.cues.length, 0)
+  run(1, { second: { roll: true } })
+  const v = g.fighters[1]
+  assert.equal(v.immuneSpan, 19 / 60)
+  run(18)
+  assert.equal(v.immuneSpan, 19 / 60)
+  assert.equal(v.immune, 1 / 60)
+  run(1)
+  assert.equal(v.tag, 'roll')
+  assert.equal(v.immuneSpan, 0)
+})
 test('all 65 casts draw independently of damage sparks and labels, even on a miss', () => {
   let ink = 0,
     depth = 0
@@ -431,7 +470,15 @@ test('all 65 casts draw independently of damage sparks and labels, even on a mis
       const { a, b, g, run } = duel(id, 215)
       b.canBeHit = () => false
       assert.ok(demoHint(id, entry, tips))
-      run(a.actions[entry.key].frames[0].t + 1, { [entry.key]: true })
+      run(a.actions[entry.key].frames[0].t, { [entry.key]: true })
+      if (entry.key === 'ult') {
+        ink = 0
+        skillEffects(p, g, (x) => x * 0.64, (z) => z * 0.36, 0.91, 0.87)
+        assert.ok(ink > 0, entry.name)
+        assert.equal(depth, 0)
+        assert.equal(g.threatened.size, 0)
+      }
+      run(1)
       const cast = g.cues.find((c) => c.slot === 0 && c.charge === null)
       assert.ok(cast, entry.name)
       ink = 0

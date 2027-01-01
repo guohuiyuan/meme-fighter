@@ -1,14 +1,15 @@
-import { plan, bounds, inBounds, focusPoint } from './reach.js'
+import { keyLabel } from './keymap.js'
+import { plan, bounds, inStrike, focusPoint } from './reach.js'
 import { placeField } from './fields.js'
 import { properties } from './priorities.js'
 import { heroStats } from './models.js'
 import { extra } from './catalog.js'
 // The same records drive action registration, AI, input, touch buttons and help.
 const bindings = {
-  skill: ['G F A', '防 前 攻', 'U', 'B'],
-  ult: ['G J', '防 跳', 'H', 'N'],
-  lift: ['G U A', '防 上 攻', 'I', 'M'],
-  slam: ['G D A', '防 下 攻', 'O', 'Comma'],
+  skill: ['G F A', '防 前 攻'],
+  ult: ['G J', '防 跳'],
+  lift: ['G U A', '防 上 攻'],
+  slam: ['G D A', '防 下 攻'],
 }
 // Recovery in 60 Hz frames, after the last active pose. No cooldown clock.
 const recoveryFrames = {
@@ -57,7 +58,7 @@ const recoveryFrames = {
   flurry: 34,
 }
 function art(key, name, label, mp, effect) {
-  const [sequence, command, p1, p2] = bindings[key]
+  const [sequence, command] = bindings[key]
   return {
     ...properties(name),
     key,
@@ -68,8 +69,8 @@ function art(key, name, label, mp, effect) {
     recovery: name === '打卡盖章' ? 20 : recoveryFrames[effect],
     keys: sequence.split(' '),
     command,
-    p1,
-    p2,
+    p1: keyLabel(undefined, 0, key),
+    p2: keyLabel(undefined, 1, key),
   }
 }
 export const arts = [
@@ -147,8 +148,7 @@ export function register(H, id, r, health, emit, isCopy = false) {
         v.team === f.team ||
         v.ko ||
         packet.stamped?.has(v) ||
-        !inBounds(box, v) ||
-        Math.abs(v.y - f.y) > 145
+        !inStrike(box, f, v)
       )
         continue
       const h = typeof packet === 'function' ? packet(v) : packet

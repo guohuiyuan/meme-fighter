@@ -75,11 +75,11 @@ try {
         btn('KeyA', forward && dx < 0)
         btn('ArrowLeft', n < 26)
         btn('KeyJ', grip ? hold > 6 : n >= 18 && d < 112 && n < 102)
-        btn('KeyU', id === 2 ? [2, 29, 55, 82].includes(n) : id === 4 ? n === 22 || n === 76 : n === 108)
-        btn('KeyI', id === 4 ? n === 118 : id === 0 ? n === 144 : false)
-        btn('KeyO', id === 4 && n === 159)
+        btn('KeyY', id === 2 ? [2, 29, 55, 82].includes(n) : id === 4 ? n === 22 || n === 76 : n === 108)
+        btn('KeyU', id === 4 ? n === 118 : id === 0 ? n === 144 : false)
+        btn('KeyI', id === 4 && n === 159)
 
-        btn('KeyH', id === 2 ? n === 140 : id !== 4 && n === 177)
+        btn('KeyO', id === 2 ? n === 140 : id !== 4 && n === 177)
         update(1 / 30)
         if (!render) return g.wave
         const { ctx, canvas } = h

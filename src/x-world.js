@@ -138,16 +138,14 @@ class Pad {
     const turn = this.pressed.left || this.pressed.right
     this.sprint = turn && this.frame - this.taps[this.x] <= 13
     if (turn) this.taps[this.x] = this.frame
-    this.events = this.events.filter((e) => this.frame - e.at <= 16)
-    for (const [key, on] of [
-      ['G', this.pressed.G],
-      ['U', this.pressed.up],
-      ['D', this.pressed.down],
-      [this.x * dir > 0 ? 'F' : 'B', turn],
-      ['A', this.pressed.A],
-      ['J', this.pressed.J],
-    ])
-      if (on) this.events.push({ key, at: this.frame })
+    const at = this.frame, events = this.events
+    while (events.length && at - events[0].at > 16) events.shift()
+    if (this.pressed.G) events.push({ key: 'G', at })
+    if (this.pressed.up) events.push({ key: 'U', at })
+    if (this.pressed.down) events.push({ key: 'D', at })
+    if (turn) events.push({ key: this.x * dir > 0 ? 'F' : 'B', at })
+    if (this.pressed.A) events.push({ key: 'A', at })
+    if (this.pressed.J) events.push({ key: 'J', at })
   }
   match(keys) {
     return keys.every((k, i) => this.events[this.events.length - keys.length + i]?.key === k)
@@ -322,7 +320,7 @@ export function createBattle({ VFX, SFX, Keyboard }, seed) {
     setAction(key, { frame = 0 } = {}) {
       if (this.grabbing && this.actions[key].tag !== 'grab') this.drop()
       if (['hurt', 'fall', 'dizzy', 'grabbed', 'sleep'].includes(this.actions[key].tag)) {
-        this.buffer = this.gripInput = null
+        this.buffer = this.gripInput = this.quickRoll = null
         this.basicBuffer = this.jumpBuffer = this.rollBuffer = 0
       }
       this.rollExit = this.tag === 'roll' && key === 'stand'
@@ -626,6 +624,16 @@ export function createBattle({ VFX, SFX, Keyboard }, seed) {
         }
         return
       }
+      if (
+        this.quickRoll &&
+        (this.action.ctrl === 2 || this.tag === 'guard' || this.tag === 'land' || this.tag === 'lying')
+      ) {
+        const dir = x || this.quickRoll.x
+        this.quickRoll = null
+        if (this.tag === 'lying') this.fall = this.dizzy = 0
+        if (dir) this.facing = dir
+        if (this.requestAction(this.tag === 'lying' && z && !dir ? 'rollSide' : 'rollGround')) return
+      }
       if (this.tag === 'fall' && this.vy < 0 && this.fall < 170 && p.pressed.J && this.spend(18)) {
         this.airUsed = true
         this.hitLoad = 0
@@ -828,6 +836,7 @@ export function createBattle({ VFX, SFX, Keyboard }, seed) {
       if (this.tag === 'roll' && this.pad.pressed.G) this.rollBuffer = 8
       else if (this.rollBuffer > 0) this.rollBuffer--
       this.input()
+      if (this.quickRoll && --this.quickRoll.left <= 0) this.quickRoll = null
       if (this.rollExit || this.tag !== 'roll') this.rollBuffer = 0
       this.rollExit = false
       const a = this.action,
@@ -893,8 +902,9 @@ export function createBattle({ VFX, SFX, Keyboard }, seed) {
             this.buffer = null
             this.pad.consume()
             this.fromLanding = this.requestAction(key)
-          } else if (this.pad.held.G) {
-            if (this.pad.x) this.facing = this.pad.x
+          } else if (this.pad.held.G || this.quickRoll) {
+            this.facing = this.pad.x || this.quickRoll?.x || this.facing
+            this.quickRoll = null
             this.requestAction('rollGround')
           } else this.setAction('land')
           if (!finishingCast) return

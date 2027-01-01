@@ -51,8 +51,8 @@ try {
       app.update = (dt) => {
         const g = h.store.battle
         if (g && g.tick >= next) {
-          app.key('KeyO', true)
-          app.key('KeyO', false)
+          app.key('KeyI', true)
+          app.key('KeyI', false)
           next += 75
         }
         update(dt)

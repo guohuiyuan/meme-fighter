@@ -72,7 +72,7 @@ try {
     assert.deepEqual(actual, expected, 'packaged hero HP differs from simulation')
     await snap(codes[id])
     await page.keyboard.press('d')
-    await page.keyboard.press('u')
+    await page.keyboard.press('y')
     await page.waitForFunction(() => testArena.h.store.battle.fighters[0].action === 'skill', null, {
       timeout: 1800,
     })

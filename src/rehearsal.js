@@ -4,7 +4,7 @@ import { plan } from './reach.js'
 
 // Run a local demonstration with the real combat rules. Never install this
 // match in the save state, scoring, network, sound or input handlers.
-export function rehearsal(id, other, entry) {
+export function rehearsal(id, other, entry, sampleDistance) {
   let game, elapsed, wind, peak
   function restart() {
     game = match(id, other, false, 1, false, true)
@@ -27,7 +27,7 @@ export function rehearsal(id, other, entry) {
       blaze: 144,
     }
     const distance =
-      positions[entry.effect] ??
+      sampleDistance ?? positions[entry.effect] ??
       (shape.summon
         ? 214
         : shape.flight

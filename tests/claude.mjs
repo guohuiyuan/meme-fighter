@@ -41,13 +41,13 @@ try {
     if (width > 900) {
       await page.keyboard.press('z')
       await page.waitForFunction(() => testArena.h.store.battle?.local && testArena.h.sync())
-      await page.keyboard.press('i')
+      await page.keyboard.press('u')
       await page.waitForFunction(
         () =>
           testArena.h.store.battle.fighters[0].copyCount === 1 &&
           testArena.h.store.battle.fighters[0].action === 'stand',
       )
-      await page.keyboard.press('i')
+      await page.keyboard.press('u')
     } else {
       await tap('start')
       for (let i = 0; i < 3; i++) await tap('map')

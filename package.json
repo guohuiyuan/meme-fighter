@@ -3,10 +3,12 @@
   "version": "1.0.0",
   "description": "万梗大乱斗（Meme Fighter）是面向 B 站 Toy、抖音小站和小红书小工具的 HTML5 格斗游戏。20 名 AI 娘、65 个招式，支持人机对战、同机双人和四队混战，B 站版支持联机 PK。",
   "scripts": {
-    "test": "node --test tests/duel.test.js tests/rooms.test.js tests/signatures.test.js",
+    "test": "node --test tests/keymap.test.js tests/duel.test.js tests/rooms.test.js tests/signatures.test.js tests/quality.test.js && node scripts/guide.mjs --check",
+    "guide": "node scripts/guide.mjs",
     "test:combat": "node --test tests/duel.test.js",
     "build": "node scripts/build.mjs",
     "build:xhs": "node scripts/build-xhs.mjs",
+    "test:keys": "node scripts/build.mjs --test && node tests/keyboard.mjs",
     "e2e": "node tests/browser.mjs",
     "start": "node scripts/serve.mjs",
     "test:campaign": "node --test tests/campaign.test.js tests/core.test.js"

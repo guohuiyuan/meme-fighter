@@ -821,6 +821,57 @@ test('direction double taps escape a knockdown on either axis', () => {
     assert.ok((f[key] - pos) * sign > 0)
   }
 })
+test('one tap rolls from idle for both players, holding does not chain', () => {
+  const g = duel(),
+    [a, b] = engineWorld(g).fighters
+  const keys = { roll: true, second: { roll: true, x: 1 } }
+  const before = a.x
+  run(g, 1, keys)
+  for (const f of [a, b]) {
+    assert.equal(f.actionId, 'rollGround')
+    assert.equal(f.sp, f.maxsp - 36)
+    assert.equal(f.invul, 19)
+    assert.equal(f.facing, 1)
+  }
+  run(g, 30, keys)
+  assert.ok(a.x > before)
+  assert.notEqual(a.tag, 'roll')
+  assert.notEqual(b.tag, 'roll')
+})
+test('short roll taps can reverse at recovery and get up sideways', () => {
+  const g = duel(),
+    [a, b] = engineWorld(g).fighters
+  b.setAction('lying')
+  run(g, 1, { pressed: { roll: true }, second: { z: -1, roll: true } })
+  assert.equal(b.actionId, 'rollSide')
+  assert.equal(b.sp, b.maxsp - 20)
+  run(g, 19)
+  run(g, 1, { x: -1, pressed: { roll: true } })
+  assert.equal(a.facing, 1)
+  run(g, 5)
+  assert.equal(a.actionId, 'rollGround')
+  assert.equal(a.facing, -1)
+})
+test('roll waits for landing, cannot cancel casts or escape hitstun', () => {
+  const g = duel(),
+    [a, b] = engineWorld(g).fighters
+  run(g, 1, { jump: true, second: { skill: true } })
+  assert.equal(b.tag, 'special')
+  run(g, 1, { second: { roll: true } })
+  assert.equal(b.tag, 'special')
+  assert.ok(!b.quickRoll)
+  b.setAction('hurt1')
+  run(g, 1)
+  run(g, 1, { second: { roll: true } })
+  assert.equal(b.tag, 'hurt')
+  assert.ok(!b.quickRoll)
+  for (let i = 0; i < 90 && !(a.vy < 0 && a.y < 18); i++) run(g, 1)
+  assert.ok(a.airborne())
+  run(g, 1, { x: -1, roll: true })
+  run(g, 7)
+  assert.equal(a.actionId, 'rollGround')
+  assert.equal(a.facing, -1)
+})
 test('walk with double guard stays grounded, running guard rolls once, holding never repeats', () => {
   const g = duel(),
     [a] = engineWorld(g).fighters

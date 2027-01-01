@@ -185,6 +185,9 @@ export function bounds(a) {
 export function inBounds(b, v) {
   return v.x >= b.left && v.x <= b.right && v.z >= b.near && v.z <= b.far
 }
+export function inStrike(box, caster, target) {
+  return inBounds(box, target) && Math.abs(target.y - caster.y) <= 145
+}
 // Estimate the first contact before it fires. On release we replace this with
 // the actual footprint, including movement, wall clamps and target changes.
 export function windup(f, entry) {

@@ -1,3 +1,5 @@
+import { keyLabel } from './keymap.js'
+import { settingsButton } from './key-settings.js'
 import { sigil, impact, skillEffects, resonance, comet, shotBody, demoHint, reachLabel } from './telegraph.js'
 import { unitSprite } from './formation.js'
 import { units } from './troops.js'
@@ -13,6 +15,7 @@ import { attackBox, hurtBox, projectileBox } from './volumes.js'
 import { ink, gold, white, jade, coral, pen, button, region } from './paint.js'
 import { roster, clamp } from './combat.js'
 import { drawFighter, head } from './rig.js'
+import { guidePanel, comboPanel } from './guide.js'
 const shadow = '#211a14'
 function oval(p, x, y, w, h, col, stroke = 0, edge = white) {
   p.c.save()
@@ -202,7 +205,7 @@ function drawEffect(p, e, x, y, k, demo) {
   }
   c.restore()
 }
-function drawUnit(p, images, f, x, y, k, t) {
+function drawUnit(p, images, f, x, y, k, tier) {
   const { c, bar, rect, disc, poly } = p
   const color = teams[f.team],
     s = units[f.unit].height * k
@@ -217,32 +220,67 @@ function drawUnit(p, images, f, x, y, k, t) {
     : moving
       ? 1 + (Math.floor(f.stride) % 2)
       : 0
-  c.save()
-  if (!f.hp) c.globalAlpha *= clamp((1.04 - f.down) * 2.4, 0, 1)
-  c.translate(x, y)
-  if (f.fallen || f.tumble) {
-    c.translate(0, -s * 0.34)
-    c.rotate(-f.dir * (f.fallen ? 1.43 : 0.8))
-    c.translate(0, s * 0.38)
-  } else if (f.stun) c.rotate(-f.dir * 0.19)
-  else if (f.guard) c.rotate(f.dir * 0.12)
-  else if (moving) c.translate(0, -Math.abs(Math.sin(f.stride * Math.PI)) * s * 0.042)
-  if (f.guard) disc(f.dir * s * 0.22, -s * 0.39, s * 0.32, color + '30', 3, color)
-  if (attacking && frame === 3 && f.unit !== 2) {
-    c.beginPath()
-    c.arc(f.dir * s * 0.19, -s * 0.49, s * 0.49, f.dir === 1 ? -1.26 : 2.65, f.dir === 1 ? 0.49 : 4.4)
-    c.strokeStyle = '#fff4bc'
-    c.lineWidth = 4 * k
-    c.stroke()
+  const bob = moving ? Math.abs(Math.sin(f.stride * Math.PI)) * s * 0.042 : 0
+  if (f.hp && !f.fallen && !f.tumble && !f.stun && !f.guard && !attacking) {
+    unitSprite(c, images['troops.png'], f.unit, f.team, frame, x, y - bob, s, f.dir)
+  } else {
+    c.save()
+    if (!f.hp) c.globalAlpha *= clamp((1.04 - f.down) * 2.4, 0, 1)
+    c.translate(x, y)
+    if (f.fallen || f.tumble) {
+      c.translate(0, -s * 0.34)
+      c.rotate(-f.dir * (f.fallen ? 1.43 : 0.8))
+      c.translate(0, s * 0.38)
+    } else if (f.stun) c.rotate(-f.dir * 0.19)
+    else if (f.guard) c.rotate(f.dir * 0.12)
+    else if (moving) c.translate(0, -bob)
+    if (f.guard) disc(f.dir * s * 0.22, -s * 0.39, s * 0.32, color + '30', 3, color)
+    if (attacking && frame === 3 && f.unit !== 2) {
+      c.beginPath()
+      c.arc(f.dir * s * 0.19, -s * 0.49, s * 0.49, f.dir === 1 ? -1.26 : 2.65, f.dir === 1 ? 0.49 : 4.4)
+      c.strokeStyle = '#fff4bc'
+      c.lineWidth = 4 * k
+      c.stroke()
+    }
+    unitSprite(c, images['troops.png'], f.unit, f.team, frame, 0, 0, s, f.dir)
+    c.restore()
   }
-  unitSprite(c, images['troops.png'], f.unit, f.team, frame, 0, 0, s, f.dir)
-  c.restore()
-  if (f.hp && !f.fallen && !f.tumble) {
+  if (f.hp && !f.fallen && !f.tumble && (!tier || f.hp < f.max)) {
     const w = s * 0.56,
       yy = y - s * 0.96
     rect(x - w / 2 - 1, yy - 4 * k, w + 2, 8 * k, ink)
     rect(x - w * 0.48, yy - 2.8 * k, (w * 0.96 * f.hp) / f.max, 5.6 * k, color)
   }
+}
+// The gold crescents shorten from the top. They disappear on the very first
+// vulnerable tick, even when an attack cuts a wake-up window short.
+function protection(p, f, x, y, k) {
+  const { c, burst } = p
+  const ratio = f.immune / f.immuneSpan
+  const radius = f.roll || f.fallen ? 68 : [3, 12, 13].includes(f.id) ? 76 : 94
+  const span = 0.25 + ratio * 2.06
+  c.save()
+  c.translate(x, y - (f.fallen ? 32 : radius - 4) * k)
+  c.scale(k * (f.roll ? 1 : 0.79), k * (f.fallen ? 0.51 : 1))
+  c.lineCap = 'round'
+  for (let side = 0; side < 2; side++) {
+    if (side) c.scale(-1, 1)
+    c.beginPath()
+    c.arc(0, 0, radius, 1.1 - span, 1.1)
+    c.lineWidth = 14
+    c.strokeStyle = '#ffb02055'
+    c.stroke()
+    c.lineWidth = 7
+    c.strokeStyle = '#ffad26'
+    c.stroke()
+    c.lineWidth = 3
+    c.strokeStyle = '#fffde1'
+    c.stroke()
+    const dx = radius * Math.cos(1.1 - span), dy = radius * Math.sin(1.1 - span)
+    burst(dx, dy, 16, '#ffb725', 4, 0.38)
+    burst(dx, dy, 12, '#fffde1', 4, 0.24)
+  }
+  c.restore()
 }
 function mark(p, f, x, y, k, g) {
   const { disc, txt, poly, rect, bar } = p,
@@ -272,12 +310,20 @@ function mark(p, f, x, y, k, g) {
               : '1P'
   const span = troop ? 71 : g.auto ? Math.min(85, 80 * k) : 99
   const top =
-    y - (troop ? (f.team ? 112 : 145) : [3, 12, 13].includes(f.id) ? 142 : f.id === 7 ? 155 : 181) * k - 17
+    y - (troop ? (f.team ? 112 : 145) : f.roll || [3, 12, 13].includes(f.id) ? 142 : f.id === 7 ? 155 : 181) * k - 17
   const n = troop || g.auto ? 16 : 20,
     r = Math.max(n, label.length * n * 0.57 + 6)
   poly([x - 10, top + 12, x, top + 24, x + 10, top + 12], col)
-  bar(x, top, r * 2, 30, col, 5, 2, ink)
-  txt(label, x, top - 2, n, ink, 0, 0.04)
+  const protectedNow = f.immuneSpan > 0 && f.immune > 0
+  const tx = protectedNow ? x - 29 : x
+  bar(tx, top, r * 2, 30, col, 5, 2, ink)
+  txt(label, tx, top - 2, n, ink, 0, 0.04)
+  if (protectedNow) {
+    const cx = tx + r + 29
+    bar(cx, top, 58, 30, '#39200e', 5, 2, gold)
+    txt('无敌', cx, top - 3, 20, '#fff3ab')
+    rect(cx - 25, top + 10, 48 * f.immune / f.immuneSpan, 4, gold)
+  }
   rect(x - span * 0.5 - 2, y + 10, span + 4, troop ? 9 : 18, shadow)
   rect(x - span * 0.5, y + 12, span * (f.hp / f.max), 5, troop ? col : '#77ee8a')
   if (!troop) rect(x - span * 0.5, y + 19, span * (f.energy / 100), 3, f.energy >= 100 ? gold : '#ffb339')
@@ -405,13 +451,13 @@ function hud(p, h, g, b, x, w, images) {
     txt(
       (ready ? '接 ' : '') +
         (player.finisher.label || a.label) +
-        (h.platform === 'toy' && !h.touch ? '  ' + (a?.p1 || 'J') : ''),
+        (h.keyboard && !h.touch ? '  ' + keyLabel(h.bindings, 0, a?.key || 'attack') : ''),
       left + 95,
       y + 91,
       28,
       ready ? gold : white,
       0,
-      0.13,
+      0.13, ink, 'center', 164,
     )
     p.rect(left + 10, y + 111, 164 * player.finisher.remaining, 5, gold)
   } else if (!g.auto && player.streak && player.combo > 1) {
@@ -460,8 +506,8 @@ function hud(p, h, g, b, x, w, images) {
   }
   return pause
 }
-function controls(p, b, wide, f, stick, held, pc) {
-  const { disc, icon, txt, line, poly, bar, c } = p
+function controls(h, p, b, wide, f, stick, held, pc) {
+  const { disc, poly, c } = p
   const bw = b.right - b.left,
     bh = b.bottom - b.top
   const scale = Math.min(1, wide ? bh / 590 : bw / 641)
@@ -469,7 +515,6 @@ function controls(p, b, wide, f, stick, held, pc) {
   const sy = b.bottom - (wide ? 165 : 164) * scale
   const joy = region('joy', b.left + R + 12, sy, 2 * R)
   joy.circle = true
-  const zones = [joy]
   disc(joy.x, joy.y, R, '#31271d44', 3, '#fffbdeab')
   for (let i = 0; i < 4; i++) {
     c.save()
@@ -480,10 +525,40 @@ function controls(p, b, wide, f, stick, held, pc) {
   }
   disc(joy.x + stick.x * 0.5 * R, joy.y + stick.y * 0.5 * R, R * 0.41, '#f3e5ccba', 3, '#5b432985')
   const X = b.right - 65 * scale
+  // Cache only static button faces. The joystick and live follow-up ring stay at render rate.
+  if (h.mobile && h.layer && !h.noLayer && f.boxes && !f.finisher) {
+    try {
+      const key = [X, sy, scale, h.font, pc, f.id, f.sp < 8, f.energy < 20, f.copyCount >= copyLimit,
+        ...arts[f.id].map((a) => f.mp < a.mp), ...Object.keys(held).filter((k) => held[k])].join('|')
+      const cache = (h.padCache ??= { canvas: h.layer() })
+      if (!cache.canvas || cache.canvas === h.canvas) throw new Error('layer')
+      const x = Math.floor(X - 340), y = Math.floor(sy - 245)
+      if (cache.key !== key) {
+        const layer = cache.canvas
+        if (layer.width !== 410) layer.width = 410
+        if (layer.height !== 420) layer.height = 420
+        const ctx = layer.getContext('2d')
+        ctx.setTransform(1, 0, 0, 1, -x, -y)
+        ctx.clearRect(x, y, layer.width, layer.height)
+        cache.zones = actionButtons(h, pen({ ctx, font: h.font }), X, sy, scale, f, held, pc)
+        cache.key = key
+      }
+      c.drawImage(cache.canvas, x, y)
+      return [joy, ...cache.zones]
+    } catch {
+      h.noLayer = true
+    }
+  }
+  return [joy, ...actionButtons(h, p, X, sy, scale, f, held, pc)]
+}
+function actionButtons(h, p, X, sy, scale, f, held, pc) {
+  const { disc, icon, txt, line, poly, bar, c } = p
+  const zones = []
   const list = [
     ['attack', -108, 0, 63, '攻击', '#bb301dd5', 'fist'],
     ['jump', 0, 63, 53, '跳', '#595449cc', 'jump'],
     ['guard', 0, -63, 53, '防', '#19744dce', 'guard'],
+    ['roll', -171, 103, 48, '翻滚', '#15615bde', 'roll'],
     ['skill', -225, 3, 52, '技能', '#9f501fdf', 'bolt'],
     ['ult', -159, -113, 51, '必杀', '#b6730eee', 'bolt'],
   ]
@@ -539,10 +614,10 @@ function controls(p, b, wide, f, stick, held, pc) {
     else icon(ic, x, Y, sz, white)
     txt(art?.label || label, x, y + radius * 0.37, radius * 0.36, white, 2)
     if (pc) {
-      const hot = art?.p1 || { jump: 'K', attack: 'J', guard: 'L' }[key]
+      const hot = keyLabel(h.bindings, 0, key)
       if (hot) {
-        bar(x - radius * 0.68, y - radius * 0.73, 26, 24, ink, 2, 1, '#fff1cb')
-        txt(hot, x - radius * 0.68, y - radius * 0.73, 16, gold)
+        bar(x - radius * 0.68, y - radius * 0.73, hot.length > 1 ? 48 : 26, 24, ink, 2, 1, '#fff1cb')
+        txt(hot, x - radius * 0.68, y - radius * 0.73, 16, gold, 0, 0, ink, 'center', 44)
       }
     }
   }
@@ -640,14 +715,24 @@ export function arena(h, g, images, t, stick, held) {
       y = floor(f.z)
     if (x < -165 || x > h.w + 165) continue
     if (f.unit != null) {
-      if (f.hp) oval(p, x, y, 34 * zoom, 9 * zoom, teams[f.team] + '80')
+      if (f.hp && (h.quality !== 2 || f.y > 0)) oval(p, x, y, 34 * zoom, 9 * zoom, teams[f.team] + '80')
       continue
     }
     oval(p, x, y, 48 * zoom, 10 * zoom, '#5b2d355e')
     if (f === hero && !g.auto) oval(p, x, y, 48 * zoom, 12 * zoom, '#8bffab21', 6, '#fffceb')
+    if (g.threatened?.has(f.i)) {
+      const r = (49 + 4 * Math.cos(g.tick * 0.4)) * zoom
+      oval(p, x, y, r, 14 * zoom, '#ff481c55', 9, '#cf3316')
+      oval(p, x, y, r, 14 * zoom, '#ffffff00', 4, '#fff4ac')
+      for (const side of [-1, 1]) {
+        const dx = r * side
+        poly([x + dx * 1.3, y - r * 0.38, x + dx * 0.92, y, x + dx * 1.37, y - r * 0.08], '#ff4926', 2, '#ffe89a')
+      }
+    }
   }
   for (const e of g.fx)
-    if (e.kind === 'dust' || e.kind === 'trail') drawEffect(p, e, X(e.x), floor(e.z) - e.y * lift, zoom)
+    if (e.kind === 'trail' || (e.kind === 'dust' && h.quality !== 2))
+      drawEffect(p, e, X(e.x), floor(e.z) - e.y * lift, zoom)
   for (const f of actors) {
     const x = X(f.x),
       y = floor(f.z) - f.y * lift
@@ -664,7 +749,7 @@ export function arena(h, g, images, t, stick, held) {
       c.globalAlpha = 0.77
     }
     if (f.unit != null) {
-      drawUnit(p, images, f, x, y, k, t)
+      drawUnit(p, images, f, x, y, k, h.quality)
       if (hidesHero) c.restore()
       continue
     }
@@ -675,11 +760,11 @@ export function arena(h, g, images, t, stick, held) {
       drawFighter(p, f, images, x, y, k, t)
       c.restore()
     } else drawFighter(p, f, images, x, y, k, t)
-    if (!g.demo && (!duel || (!f.flash && f.caught == null)) && f.hp && !f.fallen && !f.tumble && f !== hero)
+    if (!g.demo && !f.immuneSpan && (!duel || (!f.flash && f.caught == null)) && f.hp && !f.fallen && !f.tumble && f !== hero)
       mark(p, f, x, y, k, g)
     if (hidesHero) c.restore()
   }
-  if (!g.demo && (!duel || !hero.flash) && hero.hp && !hero.fallen && !hero.tumble)
+  if (!g.demo && (!duel || !hero.flash) && hero.hp && !hero.fallen && !hero.tumble && !hero.immuneSpan)
     mark(p, hero, X(hero.x), floor(hero.z) - hero.y * lift, zoom * (1 + hero.z * 0.00048), g)
   if (g.cues?.length) skillEffects(p, g, X, floor, zoom, lift, true)
   for (const s of g.shots)
@@ -798,6 +883,13 @@ export function arena(h, g, images, t, stick, held) {
     } else if (e.kind === 'focus' && !g.fighters[e.i]?.sleep) continue
     else if (!['dust', 'trail', 'banner', 'payoff'].includes(e.kind))
       drawEffect(p, e, X(e.x), floor(e.z) - e.y * lift, zoom, g.demo)
+  for (const f of actors) {
+    if (!f.hp || !f.immuneSpan || !f.immune || f.unit != null) continue
+    const x = X(f.x), y = floor(f.z) - f.y * lift
+    const k = zoom * (1 + f.z * 0.00048)
+    protection(p, f, x, y, k)
+    if (!g.demo && !f.fallen && !f.tumble) mark(p, f, x, y, k, g)
+  }
   if (g.debug) {
     const box = (a, color) => {
       if (!a) return
@@ -834,6 +926,7 @@ export function arena(h, g, images, t, stick, held) {
         txt(side === 1 ? count + ' >' : '< ' + count, cx + side * (w * 0.5 - 31), mid - 84, 28, coral, 4)
     }
   }
+  if (g.demo?.route) return comboPanel(p, h, g, b, cx, w, bh)
   if (g.demo) return demoPanel(p, h, g, b, cx, w, bh)
   const pause = hud(p, h, g, b, cx, w, images)
   const tools = [pause]
@@ -847,24 +940,25 @@ export function arena(h, g, images, t, stick, held) {
   if (g.online)
     return [
       ...tools,
-      ...controls(p, b, wide, hero, stick, held, h.platform === 'toy' && !h.touch && wide && w > 1100),
+      ...controls(h, p, b, wide, hero, stick, held, h.keyboard && !h.touch && wide && w > 1100),
     ]
   const help = region('help', pause.x + (wide ? -90 : 93), pause.y, 84)
   disc(help.x, help.y, 31, '#26221aaa', 3, white)
-  txt(h.platform === 'toy' && !h.touch && wide ? '招 P' : '招', help.x, help.y - 2, wide ? 23 : 29, white)
+  txt(h.keyboard && !h.touch && wide ? '招 P' : '招', help.x, help.y - 2, wide ? 23 : 29, white)
   return g.local
     ? [...tools, help]
     : [
         ...tools,
         help,
         ...controls(
+          h,
           p,
           b,
           wide,
           g.fighters[0],
           stick,
           held,
-          h.platform === 'toy' && !h.touch && wide && w > 1100,
+          h.keyboard && !h.touch && wide && w > 1100,
         ),
       ]
 }
@@ -903,7 +997,7 @@ function demoPanel(p, h, g, b, cx, w, bh) {
     cell = bw / list.length,
     z = []
   for (const [i, entry] of list.entries()) {
-    const hotkey = h.platform === 'toy' && !h.touch ? entry.p1 + '  ' : ''
+    const hotkey = h.keyboard && !h.touch ? keyLabel(h.bindings, 0, entry.key) + '  ' : ''
     const box = region(
       'demo-' + entry.key,
       cx - bw / 2 + cell * (i + 0.5),
@@ -915,7 +1009,7 @@ function demoPanel(p, h, g, b, cx, w, bh) {
     z.push(box)
   }
   const back = region('demo-back', cx, b.top + bh * 0.927, Math.min(w * 0.66, 384), Math.min(bh * 0.099, 90))
-  button(p, back, '返回出招表', '#493b2c', 'back')
+  button(p, back, h.store.guide ? '返回技能数值' : '返回出招表', '#493b2c', 'back')
   return [...z, back]
 }
 function moveList(p, h, state, images) {
@@ -975,7 +1069,7 @@ function moveList(p, h, state, images) {
   const legacy = state.battle?.raid
   const data = !legacy
     ? arts[id].map((a) => [
-        a.command + (h.platform === 'toy' && !h.touch ? ' / ' + a.p1 : ''),
+        a.command + (h.keyboard && !h.touch ? ' / ' + keyLabel(h.bindings, 0, a.key) : ''),
         a.name + (a.reflect >= 3 ? ' · 强反' : a.reflect ? ' · 反弹' : a.pressure > 180 ? ' · 破防' : ''),
         a.mp + ' MP',
         reachLabel(id, a.effect),
@@ -1017,7 +1111,7 @@ function moveList(p, h, state, images) {
   const notes = [
     legacy ? '双推左右奔跑，跑中接攻 / 跳 / 防  ·  橙条法力  白条体力' : '点招式看慢放   ·   ' + tips[id],
   ]
-  const keyboard = h.platform === 'toy' && !h.touch
+  const keyboard = h.keyboard && !h.touch
   if (!wide && !keyboard && !legacy) {
     const tip = tips[id]
     const cut = tip.includes('。') ? tip.indexOf('。') : tip.indexOf('，')
@@ -1025,11 +1119,16 @@ function moveList(p, h, state, images) {
     if (cut > 0) notes.push(tip.slice(0, cut), tip.slice(cut + 1))
     else notes.push(tip)
   }
-  if (keyboard)
-    notes.push(
-      'WASD 移动   J K L 攻跳防   U I O 技能   H 必杀   P 出招表   Esc 暂停',
-      '选角按 Z 双人   方向键移动   Z X C 攻跳防   B M , 技能   N 必杀',
-    )
+  if (keyboard) {
+    for (const player of [0, 1]) {
+      const keys = (...actions) => actions.map((a) => keyLabel(h.bindings, player, a)).join(' ')
+      notes.push(
+        (player + 1) + 'P   ' + keys('up', 'left', 'down', 'right') + ' 移动   ' +
+        keys('attack', 'jump', 'guard') + ' 攻跳防   ' + keys('roll') + ' 翻滚   ' +
+        keys('skill', 'lift', 'slam') + ' 技能   ' + keys('ult') + ' 必杀',
+      )
+    }
+  }
   notes.forEach((s, i) =>
     txt(
       s,
@@ -1044,6 +1143,19 @@ function moveList(p, h, state, images) {
       W * 0.98,
     ),
   )
+  if (!legacy) {
+    const entries = [
+      ['guide-stats', keyboard ? '1 技能数值' : '技能数值', '#23654d'],
+      ['resume', '返回', gold],
+      ['guide-combo', keyboard ? '2 连招教学' : '连招教学', '#a13b29'],
+    ]
+    for (const [i, [key, label, color]] of entries.entries()) {
+      const box = region(key, cx + (i - 1) * W / 3, b.top + H * 0.911, W * 0.32, Math.min(110, H * 0.122))
+      button(p, box, label, color)
+      zones.push(box)
+    }
+    return zones
+  }
   const z = region(
     'resume',
     cx,
@@ -1079,7 +1191,7 @@ export function screen(h, state, images) {
             : '胜利!'
   rect(0, 0, h.w, h.h, '#211c18')
   for (let j = -h.h; j < h.w + h.h; j += 45) bar(j, h.h / 2, 15, h.h, '#2c2621', h.h * 0.25)
-  if (help) return moveList(p, h, state, images)
+  if (help) return state.guide ? guidePanel(p,h,state,images) : moveList(p, h, state, images)
   const y = b.top + H * 0.22
   bar(cx, y, w * 0.94, Math.min(132, H * 0.2), ink, 17)
   txt(heading, cx, y - 6, Math.min(82, H * 0.127), gold, 6, 0.14, ink, 'center', w * 0.91)
@@ -1108,7 +1220,7 @@ export function screen(h, state, images) {
                 : '剩余时间  ' + Math.ceil(g.time) + ' 秒',
       ]
     : [
-        '跑动按防翻滚    上下换线    落地按防翻滚',
+        '按翻滚键    左右选方向    跑动按防翻滚',
         '双推奔跑    倒地双推翻滚    击飞按跳受身',
         '破防补一拳靠近抓    抓后两拳接技    第三拳掉落',
       ]
@@ -1132,6 +1244,7 @@ export function screen(h, state, images) {
   const z = [region('resume', cx - width * 0.235, cy, width * 0.49, 106)]
   button(p, z[0], result ? '再来一局' : '继续', gold, 'play')
   if (!help) {
+    if (!result) settingsButton(p, h, z)
     if (h.platform !== 'xhs') audioButtons(p, b, state, z)
     if (h.canTurn) {
       const turn = region('turn', b.right - 68, b.top + 45, 128, 88)

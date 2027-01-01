@@ -3,6 +3,7 @@ import { installPK } from './pk.js'
 import { initProgress, restore, snapshot } from '../../src/progress.js'
 import { loadout } from '../../src/loadout.js'
 import { play } from '../../src/play.js'
+import { pixelRatio } from '../../src/quality.js'
 const images = [],
   voices = {},
   state = {}
@@ -41,6 +42,22 @@ class Fighter extends Phaser.Scene {
     }
     h.layer = () => document.createElement('canvas')
     h.touch = matchMedia('(pointer: coarse)').matches
+    h.mobile = h.touch || navigator.maxTouchPoints > 0
+    h.keyboard = !h.touch
+    const controlsKey = 'meme-fighter.keymap.v1'
+    try {
+      h.bindings = JSON.parse(localStorage.getItem(controlsKey))
+    } catch {
+      // A blocked storage area or damaged keyboard profile must not affect progress.
+    }
+    h.saveBindings = (bindings) => {
+      try {
+        localStorage.setItem(controlsKey, JSON.stringify(bindings))
+        return true
+      } catch {
+        return false
+      }
+    }
     initProgress(state)
     if (!__XHS__) installAccess(h, './' + res['toy-sdk.js'])
     const key = 'meme-fighter.progress.v1'
@@ -79,16 +96,23 @@ class Fighter extends Phaser.Scene {
     const app = (this.app = play(h, images, __XHS__ ? () => {} : sound))
     if (!__XHS__) h.pk = installPK(h, app)
     let sideways = false
+    // A quality switch changes only the backing store. Keep captured pointers and safe zones.
+    h.resizeSurface = () => {
+      const w = innerWidth, height = innerHeight
+      if (!w || !height) return
+      const d = pixelRatio(w, height, devicePixelRatio, 2600000, h.quality)
+      const pw = Math.floor(w * d), ph = Math.floor(height * d)
+      if (canvas.width !== pw || canvas.height !== ph) this.scale.resize(pw, ph)
+      canvas.style.width = w + 'px'
+      canvas.style.height = height + 'px'
+    }
     const layout = () => {
       if (!innerWidth || !innerHeight) return
       app.cancel()
       const w = innerWidth,
         height = innerHeight,
         k = 720 / Math.min(w, height)
-      const d = Math.min(devicePixelRatio || 1, 2, Math.sqrt(2600000 / (w * height)))
-      this.scale.resize(Math.floor(w * d), Math.floor(height * d))
-      canvas.style.width = w + 'px'
-      canvas.style.height = height + 'px'
+      h.resizeSurface()
       const v = getComputedStyle(document.querySelector('#insets'))
       h.w = w * k
       h.h = height * k
@@ -157,9 +181,10 @@ class Fighter extends Phaser.Scene {
     this.game.events.on('blur', stop)
     this.game.events.on('hidden', stop)
     window.addEventListener('keydown', (e) => {
-      if (h.pk?.visible) return
+      if (h.pk?.visible || e.ctrlKey || e.metaKey || e.altKey) return
+      h.keyboard = true
       h.touch = false
-      if (/^F[2-4]$/.test(e.code)) e.preventDefault()
+      if (/^(F[2-4]|Tab|Space|Arrow\w+|Slash|Numpad\w+)$/.test(e.code)) e.preventDefault()
       if (!e.repeat) app.key(e.code, true)
     })
     window.addEventListener('keyup', (e) => {
@@ -172,10 +197,10 @@ class Fighter extends Phaser.Scene {
       app.draw()
       h.ctx.restore()
     })
-    if (typeof __TEST__ !== 'undefined' && __TEST__) window.testArena = { app, h }
+    if (typeof __TEST__ !== 'undefined' && __TEST__) window.testArena = { app, h, loop: this.game.loop }
   }
   update(_, delta) {
-    if (!document.hidden) this.app.update(Math.min(delta / 1000, 0.05))
+    if (!document.hidden) this.app.update(delta / 1000)
   }
 }
 new Phaser.Game({
@@ -183,6 +208,9 @@ new Phaser.Game({
   width: innerWidth,
   height: innerHeight,
   scene: Fighter,
+  // Phaser's focus warm-up limits a 30 Hz WebView to one 60 Hz tick per frame.
+  // play() already integrates real elapsed time in fixed steps.
+  fps: { smoothStep: false },
   banner: false,
   loader: { imageLoadType: 'HTMLImageElement' },
   audio: { noAudio: true },

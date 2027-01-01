@@ -138,10 +138,10 @@ try {
     assert.deepEqual(errors, [])
     if (width === 1280) {
       for (const [hotkey, move] of [
-        ['u', 'skill'],
-        ['i', 'lift'],
-        ['o', 'slam'],
-        ['h', 'ult'],
+        ['y', 'skill'],
+        ['u', 'lift'],
+        ['i', 'slam'],
+        ['o', 'ult'],
       ]) {
         await page.reload()
         await zone('start')

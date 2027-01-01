@@ -100,7 +100,7 @@ try {
       }, id)
       await tap('help')
       if (width === 1280) {
-        await page.keyboard.press({ skill: 'u', slam: 'o', lift: 'i', ult: 'h' }[key])
+        await page.keyboard.press({ skill: 'y', slam: 'i', lift: 'u', ult: 'o' }[key])
       } else await tap('demo-' + key)
       await zone('demo-back')
       await page.evaluate(() => window.advance(0.45))

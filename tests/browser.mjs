@@ -158,9 +158,9 @@ try {
   assert.equal((await first()).energy, 100)
   // Mana can fill during hitstun or recovery. Wait for a legal input window.
   await page.waitForFunction(() => testArena.h.store.battle.fighters[0].action === 'stand')
-  await page.keyboard.down('h')
+  await page.keyboard.down('o')
   await page.waitForFunction(() => testArena.h.store.battle.fighters[0].move?.kind === 'ult')
-  await page.keyboard.up('h')
+  await page.keyboard.up('o')
   assert.ok((await first()).energy < 100)
   await page.evaluate(() => {
     for (let i = 0; i < 12000 && !testArena.h.store.battle.end; i++) testArena.app.update(0.05)

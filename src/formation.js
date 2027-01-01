@@ -63,21 +63,23 @@ export function unitSprite(c, img, type, side, frame, x, foot, size, dir) {
     return
   }
   const cell = img.width / 8
-  c.save()
-  c.translate(x, foot)
-  c.scale(dir, 1)
+  if (dir < 0) {
+    c.save()
+    c.scale(-1, 1)
+    x = -x
+  }
   c.drawImage(
     img,
     cell * (frame + 4 * (side % 2)) + 1,
     cell * (type + 3 * Math.floor(side / 2)) + 1,
     cell - 2,
     cell - 2,
-    -size * (frame === 3 ? 0.43 : 0.5),
-    -size * 0.934,
+    x - size * (frame === 3 ? 0.43 : 0.5),
+    foot - size * 0.934,
     size,
     size,
   )
-  c.restore()
+  if (dir < 0) c.restore()
 }
 export function formationScreen(h, state, images, pressed) {
   const p = pen(h),

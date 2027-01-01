@@ -68,6 +68,16 @@
       }
     },
     {
+      "id": "full",
+      "name": "四队满编",
+      "scene": "detail",
+      "canvas_point": { "x": 0.694, "y": 0.754 },
+      "gesture": { "type": "tap" },
+      "expect": {
+        "region_change": { "x": 0.65, "y": 0.735, "width": 0.091, "height": 0.033, "min_fraction": 0.05 }
+      }
+    },
+    {
       "id": "shrine",
       "name": "选择朱雀神社",
       "scene": "detail",

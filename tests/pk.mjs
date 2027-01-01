@@ -175,14 +175,14 @@ try {
       })
       if (count === 4)
         await frames[3].evaluate(() => {
-          testArena.app.key('KeyI', true)
-          testArena.app.key('KeyI', false)
+          testArena.app.key('KeyU', true)
+          testArena.app.key('KeyU', false)
         })
       for (let j = 0; j < 95; j++) {
         if (j === 24)
           await frames[0].evaluate(() => {
-            testArena.app.key('KeyH', true)
-            testArena.app.key('KeyH', false)
+            testArena.app.key('KeyO', true)
+            testArena.app.key('KeyO', false)
           })
         if (j === 38) await frames[0].evaluate(() => testArena.app.key('KeyJ', true))
         const ticks = await every(() => {

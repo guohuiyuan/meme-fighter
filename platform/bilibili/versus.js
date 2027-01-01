@@ -2,7 +2,7 @@ import { roomArmies } from '../../src/troops.js'
 import { models } from '../../src/models.js'
 import { maps } from '../../src/maps.js'
 
-const version = 'arena-4-v14'
+const version = 'arena-4-v15'
 const windowSize = 75
 const validRating = (n) => Number.isInteger(n) && n >= 400 && n <= 2600
 export const strength = (elo) => elo
@@ -78,13 +78,15 @@ export function validRoom(room, ranked, power) {
         Math.abs(power - host) <= windowSize
     : mode === version + '-private' && room.maxMembers === 4
 }
-const actions = ['attack', 'jump', 'guard', 'skill', 'lift', 'slam', 'ult']
+const actions = ['attack', 'jump', 'guard', 'skill', 'lift', 'slam', 'ult', 'roll']
+const pressOffset = 4 + actions.length
+const frameLimit = 2 ** (pressOffset + actions.length)
 function pack(input) {
   const axis = (n) => (n > 0.33 ? 2 : n < -0.33 ? 0 : 1)
   let bits = axis(input.x) + 3 * axis(input.z)
   actions.forEach((key, i) => {
     if (input[key]) bits |= 1 << (i + 4)
-    if (input.pressed?.[key]) bits |= 1 << (i + 11)
+    if (input.pressed?.[key]) bits |= 1 << (i + pressOffset)
   })
   return bits
 }
@@ -92,7 +94,7 @@ function unpack(bits) {
   const raw = { x: ((bits & 15) % 3) - 1, z: Math.floor((bits & 15) / 3) - 1, pressed: {} }
   actions.forEach((key, i) => {
     raw[key] = !!(bits & (1 << (i + 4)))
-    raw.pressed[key] = !!(bits & (1 << (i + 11)))
+    raw.pressed[key] = !!(bits & (1 << (i + pressOffset)))
   })
   return raw
 }
@@ -115,7 +117,7 @@ export function lockstep(room, ids, seed, onTimeout) {
       at > tick + 48 ||
       !Array.isArray(frames) ||
       frames.length !== 4 ||
-      !frames.every((v) => Number.isInteger(v) && v >= 0 && v < 262144 && (v & 15) < 9)
+      !frames.every((v) => Number.isInteger(v) && v >= 0 && v < frameLimit && (v & 15) < 9)
     )
       return
     if (!queues[slot].has(at)) frames.forEach((v, i) => queues[slot].set(at + i, v))

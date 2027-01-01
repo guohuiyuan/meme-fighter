@@ -1035,10 +1035,89 @@ function renderSide(p, c, dir, w, near, far, t, pal, core, tip, front) {
   else if (e === 'stars' || e === 'dream' || e === 'chorus') shower(p, w, near, far, t, pal, c)
   else vortex(p, w, near, far, t, pal, c)
 }
+// Draw on the floor, independent of the caster's jump and the sprite zoom.
+// The outside ripples stay at full reach while the inner wake travels.
+function ultimateWake(p, c, X, floor, k, pal) {
+  const ctx = p.c, t = c.charge
+  const origin = X(c.x), base = floor(c.z)
+  const near = (floor(c.top) - base) / k, far = (floor(c.bottom) - base) / k
+  const tint = pal[1], rim = pal[2]
+  const glow = p.gradient(0, near, 0, far, tint + '66', tint + '4a')
+  glow.addColorStop(0.46, pal[0] + '30')
+  glow.addColorStop(0.55, rim + '42')
+  for (const dir of [-1, 1]) {
+    const w = Math.abs(X(dir < 0 ? c.left : c.right) - origin) / k
+    if (w < 1) continue
+    ctx.save()
+    ctx.scale(dir, 1)
+    const run = c.front && c.dir === dir
+    const edge = Math.min(52, w * 0.26)
+    // Two banks of light break into foam, embers or ice at their tips.
+    p.poly([0, near, w - edge, near, w, near * 0.76, w, far * 0.76, w - edge, far, 0, far], glow)
+    for (const d of [near, far]) {
+      if (Math.abs(d) < 3) continue
+      const wave = d * (0.69 + 0.21 * t)
+      stroke(p, 0, d, w * 0.64, d, w, d * 0.8, 14, tint)
+      stroke(p, 0, d, w * 0.64, d, w, d * 0.8, 5, light)
+      stroke(p, 0, wave, w * 0.55, wave, w, 0, 6, rim)
+    }
+    if (w < 54) {
+      ctx.restore()
+      continue
+    }
+    if (c.core) {
+      const reach = Math.min(w, Math.abs(X(c.x + c.core.x) - origin) / k)
+      const dz = Math.abs(floor(c.z + c.core.z) - base) / k
+      for (const d of [Math.max(-dz, near), Math.min(dz, far)]) {
+        if (Math.abs(d) < 3) continue
+        p.poly([0, 0, 0, d, reach * 0.8, d * 0.86, reach, 0], '#ffad255c')
+        stroke(p, 0, d, reach, d, reach, 0, 12, sun[1])
+        stroke(p, 0, d, reach, d, reach, 0, 5, sun[2])
+      }
+      glint(p, reach, 0, 16 + t * 8, sun[1])
+    }
+    if (run) {
+      // Sliding chevrons indicate travel, including mirrored casts.
+      for (let i = 0; i < 3; i++) {
+        const x = w * (0.26 + i * 0.26 + 0.21 * t), tail = x - Math.min(41, w * 0.2)
+        p.poly([tail, near * 0.64, x, 0, tail, far * 0.64, (tail + x) * 0.5, 0], rim, 2, tint)
+      }
+    } else {
+      const count = Math.min(8, Math.ceil(w / 85))
+      for (let j = 0; j < count; j++) {
+        const phase = (j * 0.618 + t) % 1
+        const x = (w * (j + 0.6)) / count
+        const y = (j % 2 ? near : far) * (0.84 - 0.49 * phase)
+        if (c.effect === 'meteor') {
+          const h = 12 + 29 * phase
+          p.poly([x - 12, y, x + 6, y - h, x + 9, y - 7, x + 17, y - h * 0.58, x + 14, y], tint, 2, rim)
+        } else if (c.effect === 'tide' || c.effect === 'vortex' || c.effect === 'cyclone') {
+          curl(p, x, y, 25, 10 + 9 * phase, 2.9, 3.6 + phase, 7, rim)
+        } else {
+          stroke(p, x, y, x + 11, y - 9, x, y - 17 - phase * 29, 8, tint)
+          glint(p, x, y - 17 - phase * 29, 5 + 5 * t, rim, 0.5 * phase)
+        }
+      }
+    }
+    // A rising crescent at the outer limit, also visible from a low camera.
+    stroke(p, w - edge, near, w + edge, 0, w - edge, far, 17, tint)
+    stroke(p, w - edge, near, w + edge, 0, w - edge, far, 6, light)
+    glint(p, w, (near + far) * 0.25, 12 + 9 * t, rim)
+    ctx.restore()
+  }
+}
 export function skillEffects(p, g, X, floor, k, lift, front = false) {
   const ctx = p.c
   for (const c of g.cues) {
     const active = c.charge === null
+    if (!front && !active && c.key === 'ult' && c.left != null) {
+      ctx.save()
+      ctx.translate(X(c.x), floor(c.z))
+      ctx.scale(k, k)
+      ctx.globalAlpha *= (0.69 + 0.31 * c.charge) * (g.cues.length > 2 ? 0.73 : 1)
+      ultimateWake(p, c, X, floor, k, palettes[c.id])
+      ctx.restore()
+    }
     // Hand sparks sit in front. Summon light stays behind the new actor.
     const spark = !active || c.flight
     if ((spark && !front) || (!spark && c.summon && front)) continue

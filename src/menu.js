@@ -1,3 +1,4 @@
+import { settingsButton } from './key-settings.js'
 import { rank } from './models.js'
 import { levels, winPoints, locked, price, canVerify, gifts, freePick } from './progress.js'
 import { pageSize, groups, compact } from './catalog.js'
@@ -455,6 +456,7 @@ export function menu(h, state, images, now, feed = false, pressed = '') {
     if (!state.checking) actions.push(buy)
     return actions
   }
+  settingsButton(p, h, zones)
   if (h.platform !== 'xhs') audioButtons(p, b, state, zones)
   const dw = Math.min(190, bw * 0.211),
     dx = b.right - dw * 0.5 - 7

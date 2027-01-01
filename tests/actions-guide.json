@@ -1,0 +1,139 @@
+{
+  "steps": [
+    {
+      "id": "enter",
+      "name": "进入擂台",
+      "scene": "feed",
+      "canvas_point": {
+        "x": 0.5,
+        "y": 0.805
+      },
+      "gesture": {
+        "type": "tap"
+      },
+      "expect": {
+        "scene": "detail"
+      }
+    },
+    {
+      "id": "guide",
+      "name": "出招表",
+      "scene": "detail",
+      "canvas_point": {
+        "x": 0.54,
+        "y": 0.875
+      },
+      "gesture": {
+        "type": "tap"
+      },
+      "expect": {
+        "region_change": {
+          "x": 0.17,
+          "y": 0.32,
+          "width": 0.63,
+          "height": 0.4,
+          "min_fraction": 0.21
+        }
+      }
+    },
+    {
+      "id": "stats",
+      "name": "技能数值",
+      "scene": "detail",
+      "canvas_point": {
+        "x": 0.21,
+        "y": 0.849
+      },
+      "gesture": {
+        "type": "tap"
+      },
+      "expect": {
+        "region_change": {
+          "x": 0.11,
+          "y": 0.31,
+          "width": 0.78,
+          "height": 0.46,
+          "min_fraction": 0.12
+        }
+      }
+    },
+    {
+      "id": "combos",
+      "name": "连招教学",
+      "scene": "detail",
+      "canvas_point": {
+        "x": 0.5,
+        "y": 0.862
+      },
+      "gesture": {
+        "type": "tap"
+      },
+      "expect": {
+        "region_change": {
+          "x": 0.11,
+          "y": 0.31,
+          "width": 0.78,
+          "height": 0.46,
+          "min_fraction": 0.12
+        }
+      }
+    },
+    {
+      "id": "play",
+      "name": "连招慢放",
+      "scene": "detail",
+      "canvas_point": {
+        "x": 0.78,
+        "y": 0.863
+      },
+      "gesture": {
+        "type": "tap"
+      },
+      "expect": {
+        "region_change": {
+          "x": 0.11,
+          "y": 0.31,
+          "width": 0.78,
+          "height": 0.46,
+          "min_fraction": 0.12
+        }
+      }
+    },
+    {
+      "id": "list",
+      "name": "返回连招教学",
+      "scene": "detail",
+      "canvas_point": {
+        "x": 0.5,
+        "y": 0.86
+      },
+      "gesture": {
+        "type": "tap"
+      },
+      "expect": {
+        "region_change": {
+          "x": 0.11,
+          "y": 0.31,
+          "width": 0.78,
+          "height": 0.46,
+          "min_fraction": 0.12
+        }
+      }
+    },
+    {
+      "id": "reenter",
+      "name": "返回后继续",
+      "scene": "feed-return",
+      "canvas_point": {
+        "x": 0.5,
+        "y": 0.805
+      },
+      "gesture": {
+        "type": "tap"
+      },
+      "expect": {
+        "scene": "detail"
+      }
+    }
+  ]
+}

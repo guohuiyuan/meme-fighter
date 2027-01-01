@@ -1,4 +1,9 @@
+import { keymap, keyboard, buttons } from './keymap.js'
+import { keyEditor, settingsPanel } from './key-settings.js'
 import { rehearsal } from './rehearsal.js'
+import { adaptiveQuality } from './quality.js'
+import { comboReplay } from './training.js'
+import { measurements } from './measurements.js'
 import { arts } from './arts.js'
 import { roomArmies } from './troops.js'
 import { adjust, openPlan, formationScreen } from './formation.js'
@@ -25,10 +30,18 @@ export function select(state, key) {
   state[a] = n
 }
 export function play(h, images, playClip) {
+  const tune = adaptiveQuality(h)
   const mix = mixer(playClip)
   const sound = (id) => mix([id], now)
   const state = h.store
   initProgress(state)
+  let mapping, editor
+  function configure(bindings) {
+    h.bindings = bindings
+    mapping = keyboard(bindings)
+    h.padCache = null
+  }
+  configure(keymap(h.bindings))
   state.page ??= 0
   state.first ??= starter
   state.second ??= 1
@@ -104,10 +117,53 @@ export function play(h, images, playClip) {
       useFighter(id)
     }
   }
+  function edit(result) {
+    if (!result) return
+    if (result === 'save') {
+      configure(keymap(editor.draft))
+      if (!h.saveBindings?.(h.bindings)) {
+        editor.note = '本次已生效，无法保存到本机。按 Esc 返回'
+        return
+      }
+    }
+    editor = null
+    cancel()
+  }
   function act(key) {
+    if (editor) {
+      if (key.startsWith('bind-')) edit(editor.select(Number(key.slice(5))))
+      return
+    }
+    if (
+      key === 'settings' &&
+      h.keyboard &&
+      (!state.battle || pause) &&
+      !state.help &&
+      !state.draft &&
+      state.locked == null
+    ) {
+      cancel()
+      editor = keyEditor(h.bindings)
+      return
+    }
+    if (state.help && key.startsWith('guide-')) {
+      preview = null
+      if (key === 'guide-play') preview = comboReplay(state.first, state.second, state.guideIndex)
+      else if (key.startsWith('guide-tab-')) state.guideIndex = Number(key.slice(10))
+      else {
+        state.guide = key === 'guide-combo' ? 'combo' : key === 'guide-stats' ? 'stats' : null
+        state.guideIndex = 0
+      }
+      return
+    }
     if (state.help && key.startsWith('demo-')) {
       const entry = arts[state.first].find((a) => key === 'demo-' + a.key)
-      preview = entry ? rehearsal(state.first, state.second, entry) : null
+      if (entry && state.guide) {
+        state.guide = 'stats'
+        state.guideIndex = arts[state.first].indexOf(entry)
+      }
+      const distance = entry && state.guide ? measurements[state.first].skill[entry.key].distance : undefined
+      preview = entry ? rehearsal(state.first, state.second, entry, distance) : null
       return
     }
     if (key === 'turn') {
@@ -190,6 +246,8 @@ export function play(h, images, playClip) {
     }
     if (key === 'auto') start(true)
     if (key === 'help') {
+      state.guide = null
+      state.guideIndex = 0
       state.help = true
       cancel()
     }
@@ -198,6 +256,7 @@ export function play(h, images, playClip) {
       cancel()
     }
     if (key === 'resume') {
+      cancel()
       preview = null
       if (state.battle?.end) start(state.battle.auto, state.battle.raid, state.battle.local)
       pause = false
@@ -215,9 +274,14 @@ export function play(h, images, playClip) {
       const z = zones.find((z) => hit(z, p))
       if (!z || [...touches.values()].some((t) => t.key === z.key)) return
       touches.set(id, z)
-      if (['attack', 'ult', 'skill', 'lift', 'slam', 'jump', 'guard'].includes(z.key)) {
+      if (buttons.includes(z.key)) {
         held[z.key] = true
         presses[0][z.key] = true
+        // Both thumbs can lift before the next render on a slow device.
+        if (z.key === 'roll') {
+          presses[0].rollX = stick.x
+          presses[0].rollZ = stick.y
+        }
       }
     }
     const z = touches.get(id)
@@ -227,8 +291,7 @@ export function play(h, images, playClip) {
       if (z.key === 'joy') {
         stick.x = 0
         stick.y = 0
-      } else if (['attack', 'ult', 'skill', 'lift', 'slam', 'jump', 'guard'].includes(z.key))
-        held[z.key] = false
+      } else if (buttons.includes(z.key)) held[z.key] = false
       else if (type === 'pointerup' && hit(z, p)) act(z.key)
     } else if (z.key === 'joy') {
       stick.x = clamp((p.x - z.x) / (z.w * 0.32), -1, 1)
@@ -236,9 +299,14 @@ export function play(h, images, playClip) {
     }
   }
   function key(code, down) {
+    if (editor) {
+      if (down) edit(editor.key(code))
+      return
+    }
     if (down && keys[code]) return
     keys[code] = down
     if (!down) return
+    if (code === 'Tab') return act('settings')
     if (state.locked != null) {
       if (code === 'Escape' || code === 'Backspace') act('back')
       if (code === 'KeyF') act('check')
@@ -276,11 +344,25 @@ export function play(h, images, playClip) {
         preview = null
         return
       }
-      const entry = arts[state.first].find((a) => code === 'Key' + a.p1)
-      if (entry) {
-        act('demo-' + entry.key)
-        return
+      const entry = arts[state.first].find((a) => code === h.bindings[0][a.key])
+      if (entry && !state.guide) return act('demo-' + entry.key)
+      if (!preview && !state.battle?.raid) {
+        if (code === 'Digit1') return act('guide-stats')
+        if (code === 'Digit2') return act('guide-combo')
+        if (state.guide) {
+          if (code === 'Escape') return act('guide-list')
+          if (code === 'ArrowLeft' || code === 'ArrowRight') {
+            const count = state.guide === 'combo' ? 2 : arts[state.first].length
+            state.guideIndex = (state.guideIndex + (code === 'ArrowLeft' ? -1 : 1) + count) % count
+            return
+          }
+          if (code === 'Enter')
+            return act(
+              state.guide === 'combo' ? 'guide-play' : 'demo-' + arts[state.first][state.guideIndex].key,
+            )
+        }
       }
+      if (entry) return act('demo-' + entry.key)
     }
     if (code === 'KeyP') {
       if (!state.battle?.end && !pause) act(state.help ? 'resume' : 'help')
@@ -292,7 +374,10 @@ export function play(h, images, playClip) {
     }
     if (code === 'Enter')
       act(state.help || pause || state.battle?.end ? 'resume' : state.battle ? 'none' : 'start')
-    if (code === 'KeyM' && !state.battle?.local) {
+    if (
+      code === 'KeyM' &&
+      (!state.battle || (!state.battle.local && !Object.values(h.bindings[0]).includes(code)))
+    ) {
       act('music')
       return
     }
@@ -323,71 +408,28 @@ export function play(h, images, playClip) {
         state.battle.single = true
       }
     }
-    const action = {
-      KeyJ: 'attack',
-      KeyK: 'jump',
-      Space: 'jump',
-      KeyL: 'guard',
-      KeyU: 'skill',
-      KeyI: 'lift',
-      KeyO: 'slam',
-      KeyH: 'ult',
-      KeyZ: 'attack2',
-      KeyX: 'jump2',
-      KeyC: 'guard2',
-      KeyB: 'skill2',
-      KeyM: 'lift2',
-      Comma: 'slam2',
-      KeyN: 'ult2',
-    }[code]
-    if (action) presses[action.endsWith('2') ? 1 : 0][action.replace(/2$/, '')] = true
+    if (state.battle && !state.battle.end) mapping.press(code, state.battle.local, presses)
   }
   function update(dt) {
+    const g = state.battle
+    tune(g && !g.end && !pause && !state.help && !state.draft ? g : null, dt)
+    // Catch up short stalls at 60 Hz, but never simulate more than nine steps at once.
+    dt = Math.min(dt, 9 / 60)
     now += dt
     if (preview && state.help) {
       if (h.sync?.() !== false) preview.update(dt)
       return
     }
-    const g = state.battle
     if (!g || pause || state.help || g.end || h.sync?.() === false) return
-    const input = {
-      x:
-        Math.abs(stick.x) > 0.18
-          ? stick.x
-          : Number(!!(keys.KeyD || (!g.local && keys.ArrowRight))) -
-            Number(!!(keys.KeyA || (!g.local && keys.ArrowLeft))),
-      z:
-        Math.abs(stick.y) > 0.18
-          ? stick.y
-          : Number(!!(keys.KeyS || (!g.local && keys.ArrowDown))) -
-            Number(!!(keys.KeyW || (!g.local && keys.ArrowUp))),
-      jump: held.jump || keys.Space || keys.KeyK,
-      guard: held.guard || keys.KeyL,
-      attack: held.attack || keys.KeyJ,
-      skill: held.skill || keys.KeyU,
-      lift: held.lift || keys.KeyI,
-      slam: held.slam || keys.KeyO,
-
-      ult: held.ult || keys.KeyH,
-      second: g.local
-        ? {
-            x: Number(!!keys.ArrowRight) - Number(!!keys.ArrowLeft),
-            z: Number(!!keys.ArrowDown) - Number(!!keys.ArrowUp),
-            attack: keys.KeyZ,
-            jump: keys.KeyX,
-            guard: keys.KeyC,
-            skill: keys.KeyB,
-            lift: keys.KeyM,
-            slam: keys.Comma,
-            ult: keys.KeyN,
-          }
-        : null,
-    }
+    const input = mapping.read(keys, g.local, held, stick)
     if (g.inspection && !g.single) return
     remain += g.inspection ? 1 / 60 : dt
     g.single = false
+    const { x, z } = input
     while (remain >= 1 / 60) {
       input.pressed = presses[0]
+      input.x = x || input.pressed.rollX || 0
+      input.z = z || input.pressed.rollZ || 0
       if (input.second) input.second.pressed = presses[1]
       const packet = g.online ? h.pk.next(input) : input
       if (!packet) {
@@ -414,6 +456,10 @@ export function play(h, images, playClip) {
     music()
     h.sync?.()
     const g = state.battle
+    if (editor) {
+      zones = settingsPanel(h, editor)
+      return
+    }
     if (preview && state.help) {
       zones = arena(h, preview.game, images, now, stick, held)
       return
@@ -431,6 +477,7 @@ export function play(h, images, playClip) {
   }
   return {
     online(ids, me, seed, map, army) {
+      editor = null
       cancel()
       pause = false
       remain = 0

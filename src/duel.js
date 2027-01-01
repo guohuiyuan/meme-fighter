@@ -1,4 +1,4 @@
-import { bounds, copyPoint, windup, plan, laneDepth } from './reach.js'
+import { bounds, copyPoint, windup, plan, laneDepth, inStrike } from './reach.js'
 import { soldier, SoldierAI } from './troops.js'
 import { createBattle, guardLimit } from './x-world.js'
 import { arts, register } from './arts.js'
@@ -121,7 +121,14 @@ function projectCue(g, f, entry, shape, charge) {
     }
   } else if (shape.summon) cue.summon = true
   else {
-    const { left, right, near, far } = bounds(shape)
+    const box = bounds(shape)
+    const { left, right, near, far } = box
+    // A warning is a snapshot of the first strike, never a target lock.
+    if (charge !== null && entry.key === 'ult') {
+      for (const v of f.world.fighters)
+        if (v.team !== f.team && v.def.unit == null && v.canBeHit() && inStrike(box, f, v))
+          g.threatened.add(v.slot)
+    }
     cue.left = Math.max(0, left * X)
     cue.right = Math.min(g.width, right * X)
     cue.top = (Math.max(4, near) - 50) * Z
@@ -176,58 +183,60 @@ function project(g, f) {
         confirmed: f.confirmed,
       }
     : null
-  Object.assign(v, {
-    x: f.x * X,
-    y: f.y * Y,
-    z: (f.z - 50) * Z,
-    vx: f.vx * 60 * X,
-    vy: f.vy * 60 * Y,
-    dir: f.facing,
-    hp: Math.max(0, f.hp),
-    max: f.maxhp,
-    mp: f.mp,
-    maxmp: f.maxmp,
-    energy: (100 * f.mp) / f.maxmp,
-    sp: f.sp,
-    stamina: (100 * f.sp) / f.maxsp,
-    sprite: sprite(f),
-    stride: f.stride,
-    action: f.actionId,
-    tag: f.tag,
-    move,
-    guard: f.tag === 'guard' || f.tag === 'airGuard' || f.tag === 'guardHit',
-    rising: (f.action.effect === 'spring' || f.action.effect === 'rise') && f.fi === 1,
-    guardLoad: Math.min(1, f.pressure / guardLimit),
-    broken: f.tag === 'dizzy',
-    followHits: f.followHits,
-    grabHits: f.grabbing ? f.grabHits : null,
-    combo: f.combo,
-    finisher: ready(f, g.tick),
-    streak: f.comboTimer / 60,
-    best: Math.max(v.best, f.combo),
-    running: f.tag === 'run',
-    roll: f.tag === 'roll' ? (f.action.frames[0].t - f.ft) / 60 : 0,
-    sleep: f.status.freeze / 60,
-    stasis: f.status.stasis,
-    shield: f.status.shield,
-    counter: f.counter || 0,
-    flash: f.flash / 42,
-    immune: f.invul / 60,
-    stun: f.tag === 'hurt' || f.tag === 'dizzy' || f.grabbedBy ? 0.2 : 0,
-    tumble: f.tag === 'fall',
-    fallen: f.tag === 'lying' ? 0.4 : 0,
-    caught: f.grabbedBy?.slot ?? null,
-    down: f.koTimer / 60,
-    hitstop: f.hitstop,
-    weight: f.weight,
-    phase: f.fi,
-    phaseTime: f.ft,
-    phaseLength: f.action.frames[f.fi].t,
-    target: f.ai?.target?.slot ?? 1 - f.slot,
-    boxes:
-      f.def.unit != null && !g.debug ? null : { body: f.canBeHit() ? volume(f.bdy(), f.z, 8) : null, attack },
-    chain: ['attack1', 'attack2', 'attack3'].indexOf(f.actionId) + 1,
-  })
+  const immune = f.invul / 60
+  // Reuse the projected body instead of allocating a large record per actor per tick.
+  v.x = f.x * X
+  v.y = f.y * Y
+  v.z = (f.z - 50) * Z
+  v.vx = f.vx * 60 * X
+  v.vy = f.vy * 60 * Y
+  v.dir = f.facing
+  v.hp = Math.max(0, f.hp)
+  v.max = f.maxhp
+  v.mp = f.mp
+  v.maxmp = f.maxmp
+  v.energy = (100 * f.mp) / f.maxmp
+  v.sp = f.sp
+  v.stamina = (100 * f.sp) / f.maxsp
+  v.sprite = sprite(f)
+  v.stride = f.stride
+  v.action = f.actionId
+  v.tag = f.tag
+  v.move = move
+  v.guard = f.tag === 'guard' || f.tag === 'airGuard' || f.tag === 'guardHit'
+  v.rising = (f.action.effect === 'spring' || f.action.effect === 'rise') && f.fi === 1
+  v.guardLoad = Math.min(1, f.pressure / guardLimit)
+  v.broken = f.tag === 'dizzy'
+  v.followHits = f.followHits
+  v.grabHits = f.grabbing ? f.grabHits : null
+  v.combo = f.combo
+  v.finisher = ready(f, g.tick)
+  v.streak = f.comboTimer / 60
+  v.best = Math.max(v.best, f.combo)
+  v.running = f.tag === 'run'
+  v.roll = f.tag === 'roll' ? (f.action.frames[0].t - f.ft) / 60 : 0
+  v.sleep = f.status.freeze / 60
+  v.stasis = f.status.stasis
+  v.shield = f.status.shield
+  v.counter = f.counter || 0
+  v.flash = f.flash / 42
+  // Refill the visual timer only when a new protection window starts.
+  v.immuneSpan = !immune || immune > (v.immune || 0) ? immune : v.immuneSpan
+  v.immune = immune
+  v.stun = f.tag === 'hurt' || f.tag === 'dizzy' || f.grabbedBy ? 0.2 : 0
+  v.tumble = f.tag === 'fall'
+  v.fallen = f.tag === 'lying' ? 0.4 : 0
+  v.caught = f.grabbedBy?.slot ?? null
+  v.down = f.koTimer / 60
+  v.hitstop = f.hitstop
+  v.weight = f.weight
+  v.phase = f.fi
+  v.phaseTime = f.ft
+  v.phaseLength = f.action.frames[f.fi].t
+  v.target = f.ai?.target?.slot ?? 1 - f.slot
+  v.boxes =
+    f.def.unit != null && !g.debug ? null : { body: f.canBeHit() ? volume(f.bdy(), f.z, 8) : null, attack }
+  v.chain = ['attack1', 'attack2', 'attack3'].indexOf(f.actionId) + 1
   if (!v.flash) v.damageTrail = Math.max(v.hp, v.damageTrail - 3)
 }
 function makePad(f, raw) {
@@ -259,6 +268,20 @@ function makePad(f, raw) {
         : null
   const wanted = arts[f.def.id].find((k) => tap(k.key) || k.key === chord)
   const rolling = f.tag === 'roll'
+  // Keep a short tap through hitstop, landing or the tail of a previous roll.
+  if (wanted || attackTap || jumpTap) f.quickRoll = null
+  else if (
+    tap('roll') &&
+    !f.ko &&
+    !f.status.freeze &&
+    !f.grabbedBy &&
+    !f.grabbing &&
+    (rolling || f.action.ctrl === 2 || f.action.ctrl === 1 || ['guard', 'lying', 'land'].includes(f.tag))
+  ) {
+    f.quickRoll = { x: Number(h.right) - Number(h.left), left: 8 }
+    f.buffer = null
+    f.basicBuffer = f.jumpBuffer = 0
+  }
   if (wanted && f.tag !== 'special') {
     const landOnly = f.actions[wanted.key].needGround && (f.airborne() || h.J)
     f.buffer = { key: wanted.key, left: landOnly ? 54 : 14 }
@@ -341,6 +364,7 @@ export function resetDuel(g) {
   if (!s) return
   for (const f of s.world.fighters) {
     f.pad.reset()
+    f.quickRoll = null
     f.gripInput = null
     f.buffer = null
     f.basicBuffer = 0
@@ -471,6 +495,7 @@ export function initDuel(g, roster) {
   const world = new H.World({ stage: { width: g.width / X } })
   g.fields = []
   g.cues = []
+  g.threatened = new Set()
   world.mark = (f, entry, shape) => {
     // Replace a preceding pulse from the same move instead of stacking fills.
     const last = g.cues.findIndex((c) => c.slot === f.slot && c.effect === entry.effect)
@@ -659,6 +684,7 @@ export function runDuel(g, dt, a) {
   const { world, controls, reinforce } = sessions.get(g)
   controls(a)
   g.tick++
+  g.threatened.clear()
   g.fx = g.fx.filter((e) => (e.ttl -= dt) > 0)
   g.punch = Math.max(0, g.punch - dt * 4.2)
   g.shake = Math.max(0, g.shake - dt * 70)

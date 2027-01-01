@@ -47,11 +47,11 @@ try {
           'KeyZ',
           'KeyC',
           'KeyB',
-          'KeyI',
-          'KeyK',
           'KeyU',
-          'KeyH',
+          'KeyK',
+          'KeyY',
           'KeyO',
+          'KeyI',
           'Comma',
         ])
           app.key(k, keys.includes(k))
@@ -117,7 +117,7 @@ try {
     if (r.x < 245) break
   }
   for (let i = 0; i < 85; i++) {
-    r = await step(i === 0 ? ['KeyO', 'KeyC'] : ['KeyC'])
+    r = await step(i === 0 ? ['KeyI', 'KeyC'] : ['KeyC'])
     if (i === 25) {
       assert.equal(r.zone, 'moon')
       await page.screenshot({ path: 'reports/field.png' })
@@ -126,7 +126,7 @@ try {
   }
   assert.equal(r.b, 'breakGuard')
   await start(19, 4)
-  await step(['KeyU'])
+  await step(['KeyY'])
   for (let i = 0; i < 96; i++) {
     r = await step(i < 77 ? ['ArrowLeft'] : ['ArrowLeft', 'KeyZ'])
     if (r.b === 'breakGuard') break
@@ -146,14 +146,14 @@ try {
   console.log('91 frames to wake; delayed direct grab passed')
   await start(2, 1)
   for (let i = 0; i < 48; i++) {
-    r = await step(i === 0 || i >= 39 ? ['KeyU'] : [])
+    r = await step(i === 0 || i >= 39 ? ['KeyY'] : [])
     assert.equal(r.a, i < 47 ? 'skill' : 'stand')
   }
-  for (let i = 0; i < 8; i++) r = await step(['KeyU'])
+  for (let i = 0; i < 8; i++) r = await step(['KeyY'])
   assert.equal(r.a, 'stand')
   assert.ok(r.mp >= 550 && r.mp < 600)
   await step([])
-  assert.equal((await step(['KeyU'])).a, 'skill')
+  assert.equal((await step(['KeyY'])).a, 'skill')
   console.log('Qwen recovery, ignored repeat and fresh cast passed')
   await closeIn()
   const phases = []
@@ -174,7 +174,7 @@ try {
     assert.equal(r.b, 'grabbed')
   }
   console.log('two held hits', r)
-  r = await step(['KeyI'])
+  r = await step(['KeyU'])
   assert.equal(r.a, 'lift')
   for (let i = 0; i < 15; i++) r = await step([])
   console.log('lift', r)
@@ -190,7 +190,7 @@ try {
   assert.equal(r.b, 'skill')
   assert.equal(r.protection, 0)
   await closeIn()
-  r = await step(['KeyI'])
+  r = await step(['KeyU'])
   for (let i = 0; i < 170 && r.b !== 'lying'; i++) r = await step([])
   assert.equal(r.b, 'lying')
   r = await step(['ArrowLeft', 'KeyC'])
@@ -204,7 +204,7 @@ try {
   await start(6, 4)
   await step(['KeyK', 'KeyD'])
   for (let i = 0; i < 10; i++) await step(['KeyD'])
-  r = await step(['KeyU'])
+  r = await step(['KeyY'])
   assert.ok(r.height > 100 && r.a === 'skill')
   for (let i = 0; i < 7; i++) r = await step([])
   const y = r.shot
@@ -214,7 +214,7 @@ try {
   console.log('air ice', r)
   assert.ok(r.damage > 0 && r.height === 0)
   await start(4, 6)
-  for (let i = 0; i < 28; i++) r = await step(i === 0 ? ['KeyB'] : i >= 21 ? ['KeyI'] : [])
+  for (let i = 0; i < 28; i++) r = await step(i === 0 ? ['KeyB'] : i >= 21 ? ['KeyU'] : [])
   console.log('reflect', r)
   assert.ok(r.reflected)
   assert.ok(r.perfect)
@@ -222,7 +222,7 @@ try {
   console.log('return hit', r)
   assert.ok(r.damage === 150 && r.self === 0)
   await start(4, 6)
-  for (let i = 0; i < 11; i++) r = await step(i === 0 ? ['Comma'] : i === 4 ? ['KeyI'] : [])
+  for (let i = 0; i < 11; i++) r = await step(i === 0 ? ['Comma'] : i === 4 ? ['KeyU'] : [])
   assert.ok(r.reflected && r.perfect)
   await page.screenshot({ path: dir + '/crescent-reflected.png' })
   for (let i = 0; i < 34; i++) r = await step([])
@@ -233,26 +233,26 @@ try {
     r = await step(['KeyD'])
     if (r.x <= 180 * 1.62) break
   }
-  for (let i = 0; i < 30; i++) r = await step(i === 0 ? ['KeyB'] : i === 8 ? ['KeyI'] : [])
+  for (let i = 0; i < 30; i++) r = await step(i === 0 ? ['KeyB'] : i === 8 ? ['KeyU'] : [])
   assert.equal(r.finisher, '镜返')
   assert.equal(r.self, 0)
   assert.equal(r.damage, 288)
   console.log('Gemini reflected ice and countered', r.damage)
   await page.screenshot({ path: dir + '/gemini-claws.png' })
   await start(11, 4)
-  for (let i = 0; i < 26; i++) r = await step(i === 0 ? ['KeyH', 'KeyC'] : ['KeyC'])
+  for (let i = 0; i < 26; i++) r = await step(i === 0 ? ['KeyO', 'KeyC'] : ['KeyC'])
   assert.ok(r.x < 0 && r.damage === 172 && r.b === 'fall')
   console.log('Gemini crossed behind the guard', r.damage)
   await page.screenshot({ path: dir + '/gemini-swap.png' })
   for (const [id, key, title] of [
-    [0, 'KeyH', '怒潮'],
-    [11, 'KeyO', '追星'],
-    [6, 'KeyH', '震心'],
+    [0, 'KeyO', '怒潮'],
+    [11, 'KeyI', '追星'],
+    [6, 'KeyO', '震心'],
   ]) {
     await start(id, 1)
     for (let i = 0; i < 42; i++) await step(['KeyD', 'ArrowLeft'])
     if (id !== 6) {
-      await step(['KeyU'])
+      await step(['KeyY'])
       for (let i = 0; i < 56; i++) r = await step([])
       assert.equal(r.ready, id === 0 ? 'ult' : 'slam')
       await page.screenshot({ path: dir + '/ready-' + id + '.png' })
@@ -271,7 +271,7 @@ try {
     await start(id, 4, 'Enter', 4)
     let rolled = false
     for (let i = 0; i < 35; i++) {
-      r = await step(i === 0 ? ['KeyH'] : [])
+      r = await step(i === 0 ? ['KeyO'] : [])
       if (r.b === 'rollGround') rolled = true
     }
     assert.ok(rolled && r.damage === 0)

@@ -21,7 +21,7 @@ export function sample(f, a, tick) {
   if (press('ult')) action = 'ult'
   else if (press('skill')) action = 'skill'
   else if (press('jump')) action = armed && f.energy >= 100 && !f.tumble && !f.fallen ? 'ult' : 'jump'
-  else if (press('dash') || (press('guard') && f.runDir && !f.y)) action = 'dash'
+  else if (press('roll') || press('dash') || (press('guard') && f.runDir && !f.y)) action = 'dash'
   else if (press('attack')) action = armed ? 'command' : 'attack'
   if (action) {
     pad.pending = { action, side, depth, until: tick + 10 }

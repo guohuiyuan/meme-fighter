@@ -2,6 +2,7 @@ import { archive } from './archive.js'
 import { pointerToCanvasUV } from './pointer-coordinates.js'
 import { resolveSafeRegions, safeBox, isPointInteractive } from './safe-layout.js'
 import { createScene } from './scenes/feed.js'
+import { pixelRatio } from './src/quality.js'
 
 const ready = dy.deferFeedReady()
 const canvas = document.querySelector('canvas#main-canvas')
@@ -31,16 +32,22 @@ const detail = () =>
     pending = null
     throw e
   }))
+host.mobile = true
+host.resizeSurface = () => {
+  const w = window.innerWidth, h = window.innerHeight
+  if (w <= 0 || h <= 0) return
+  const ratio = pixelRatio(w, h, window.devicePixelRatio, 2400000, host.quality)
+  if (canvas.width !== Math.round(w * ratio)) canvas.width = Math.round(w * ratio)
+  if (canvas.height !== Math.round(h * ratio)) canvas.height = Math.round(h * ratio)
+}
 function layout() {
   const w = window.innerWidth,
     h = window.innerHeight
   if (w <= 0 || h <= 0) return
-  const ratio = Math.min(2, window.devicePixelRatio || 1, Math.sqrt(2400000 / (w * h)))
+  host.resizeSurface()
   const scale = 720 / Math.min(w, h)
   host.w = w * scale
   host.h = h * scale
-  if (canvas.width !== Math.round(w * ratio)) canvas.width = Math.round(w * ratio)
-  if (canvas.height !== Math.round(h * ratio)) canvas.height = Math.round(h * ratio)
   const transformRect = (r) => ({
     left: r.left * scale,
     right: r.right * scale,
@@ -91,7 +98,7 @@ function draw() {
 }
 function frame(now) {
   if (!visible) return
-  const dt = Math.min(0.05, Math.max(0, (now - last) / 1000))
+  const dt = Math.max(0, (now - last) / 1000)
   last = now
   if (scene && current === desired && host.box) scene.update(dt)
   draw()
@@ -115,6 +122,7 @@ function lifecycle(state) {
   }
   progress.open()
   desired = state.scene || 'feed'
+  if (desired !== 'detail') host.quality = 0
   layout()
   if (desired === 'detail')
     detail()

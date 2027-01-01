@@ -76,7 +76,7 @@ test('quick matching takes closest eligible opponent, never accepts soldiers or 
   assert.equal(opt.createIfNone.props.army, 0)
   const room = opt.createIfNone
   assert.ok(validRoom(room, true, power))
-  assert.ok(!validRoom({ ...room, props: { ...room.props, mode: 'arena-4-v13' } }, true, power))
+  assert.ok(!validRoom({ ...room, props: { ...room.props, mode: 'arena-4-v14' } }, true, power))
   assert.ok(!validRoom({ ...room, props: { ...room.props, army: 1 } }, true, power))
   const rooms = [88, 55, -19, 23].map((delta) => ({
     ...room,
@@ -126,6 +126,26 @@ test('streak comes from user storage, only wins submit best candidates on public
     ],
   )
   assert.deepEqual(await profile(api), { elo: 1232, streak: 0 })
+})
+test('network roll edges, held roll and attack taps occupy independent bits', () => {
+  const ids = ['a', 'b']
+  const b = lockstep({ myId: 'b', send() {} }, ids, 42)
+  const a = lockstep({ myId: 'a', send: (data) => b.receive('a', data) }, ids, 42)
+  a.next({ roll: true, pressed: { roll: true } })
+  a.next({ roll: true })
+  a.next({ pressed: { attack: true } })
+  a.next({ pressed: { roll: true } })
+  for (let i = 0; i < 8; i++) b.next({})
+  const result = Array.from({ length: 4 }, () => {
+    const p = b.next({}).players[0]
+    return [p.roll, p.pressed.roll, p.pressed.attack]
+  })
+  assert.deepEqual(result, [
+    [true, true, false],
+    [true, false, false],
+    [false, false, true],
+    [false, true, false],
+  ])
 })
 test('different devices agree on a full game, duplicate inputs and unrelated messages are ignored', () => {
   const ids = ['left', 'right']
